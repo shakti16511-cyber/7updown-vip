@@ -68,6 +68,8 @@ export default function App() {
       await new Promise(resolve => setTimeout(resolve, 1150));
       clearInterval(animation);
       setDice([data.die1, data.die2]);
+      playDice();
+      if (data.won) playWin(); else playLose();
       setCoins(data.coins); setRounds(data.rounds); setWins(data.wins);
       setHistory(old => [data, ...old].slice(0, 12));
       setResult(data);

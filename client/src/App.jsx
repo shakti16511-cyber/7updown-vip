@@ -179,6 +179,59 @@ const [bsChoice, setBsChoice] = useState("BIG");
   useEffect(()=>{ newMatchRound(); },[]);
 
   const options = [
+    // WINGO
+const playWingo = () => {
+  if (currentBet > coins) { setWingoMsg("Coins Khatam!"); return; }
+  const n = Math.floor(Math.random()*10);
+  setWingoNum(n);
+  if (n === wingoChoice) { setCoins(c=>c+currentBet*8); setWingoMsg(`🎉 JACKPOT! ${n} Aaya +${currentBet*8}`); playWin(); }
+  else { setCoins(c=>c-currentBet); setWingoMsg(`💔 Haar Gaye! ${n} Aaya -${currentBet}`); playLose(); }
+};
+// CHICKEN ROAD
+const startChicken = () => {
+  if (currentBet > coins) { setChickenMsg("Coins Khatam!"); return; }
+  setCoins(c=>c-currentBet); setChickenPos(0); setChickenOver(false); setChickenMsg("Aage badho! Trap se bacho!");
+};
+const moveChicken = () => {
+  if (chickenOver || chickenPos===0 && false) {}
+  if (chickenPos >= 5) return;
+  const trap = Math.random() < 0.25;
+  if (trap) { setChickenOver(true); setChickenMsg(`💥 Trap! Murgi gayi -${currentBet}`); playLose(); }
+  else { const np = chickenPos+1; setChickenPos(np); setChickenMsg(`🐔 Aage badh gayi! Step ${np}/5 - Cashout kar lo ya aage jao`); playWin(); if(np===5){ setCoins(c=>c+currentBet*3); setChickenMsg(`🎉 WIN! Murgi pahuch gayi +${currentBet*3}`); setChickenOver(true); } }
+};
+const cashoutChicken = () => {
+  if (chickenOver || chickenPos===0) return;
+  const winAmt = currentBet + chickenPos*20;
+  setCoins(c=>c+winAmt); setChickenMsg(`🎉 Cashout! +${winAmt} Coins`); setChickenOver(true);
+};
+// VORTEX
+const spinVortex = () => {
+  if (currentBet > coins) { setVortexMsg("Coins Khatam!"); return; }
+  const items = ["🎁","💎","🪙","🔥","💣","⭐","🎉","❌"];
+  const r = items[Math.floor(Math.random()*items.length)];
+  setVortexResult(r);
+  if (r==="💣"||r==="❌") { setCoins(c=>c-currentBet); setVortexMsg(`💔 Haar Gaye! ${r} Aaya -${currentBet}`); playLose(); }
+  else { const winAmt = r==="💎" ? currentBet*5 : r==="🎉" ? currentBet*3 : currentBet*2; setCoins(c=>c+winAmt); setVortexMsg(`🎉 Jeet Gaye! ${r} Aaya +${winAmt}`); playWin(); }
+};
+// DRAGON TIGER
+const playDT = () => {
+  if (currentBet > coins) { setDtMsg("Coins Khatam!"); return; }
+  const d = Math.floor(Math.random()*13)+1; const t = Math.floor(Math.random()*13)+1;
+  setDtDragon(d); setDtTiger(t);
+  const winner = d>t ? "Dragon" : t>d ? "Tiger" : "Tie";
+  if (winner===dtChoice) { setCoins(c=>c+currentBet*2); setDtMsg(`🎉 Jeet Gaye! Dragon ${d} - Tiger ${t} +${currentBet*2}`); playWin(); }
+  else if (winner==="Tie") { setDtMsg(`🤝 Tie! Dragon ${d} - Tiger ${t} Paisa Wapas`); }
+  else { setCoins(c=>c-currentBet); setDtMsg(`💔 Haar Gaye! Dragon ${d} - Tiger ${t} -${currentBet}`); playLose(); }
+};
+// BIG SMALL
+const playBS = () => {
+  if (currentBet > coins) { setBsMsg("Coins Khatam!"); return; }
+  const d1 = Math.floor(Math.random()*6)+1; const d2 = Math.floor(Math.random()*6)+1;
+  const total = d1+d2; setBsDice([d1,d2]);
+  const res = total>=7 ? "BIG" : "SMALL";
+  if (res===bsChoice) { setCoins(c=>c+currentBet*2); setBsMsg(`🎉 Jeet Gaye! Total ${total} - ${res} +${currentBet*2}`); playWin(); }
+  else { setCoins(c=>c-currentBet); setBsMsg(`💔 Haar Gaye! Total ${total} - ${res} -${currentBet}`); playLose(); }
+};
     { id: "down", title: "7 DOWN", sub: "Total 2–6", icon: "↓", odds: "1:1" },
     { id: "seven", title: "LUCKY 7", sub: "Total exactly 7", icon: "✦", odds: "4:1" },
     { id: "up", title: "7 UP", sub: "Total 8–12", icon: "↑", odds: "1:1" }

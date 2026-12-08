@@ -177,9 +177,7 @@ const [bsChoice, setBsChoice] = useState("BIG");
     }
   };
   useEffect(()=>{ newMatchRound(); },[]);
-
-  const options = [
-    // WINGO
+// WINGO
 const playWingo = () => {
   if (currentBet > coins) { setWingoMsg("Coins Khatam!"); return; }
   const n = Math.floor(Math.random()*10);
@@ -231,7 +229,8 @@ const playBS = () => {
   const res = total>=7 ? "BIG" : "SMALL";
   if (res===bsChoice) { setCoins(c=>c+currentBet*2); setBsMsg(`🎉 Jeet Gaye! Total ${total} - ${res} +${currentBet*2}`); playWin(); }
   else { setCoins(c=>c-currentBet); setBsMsg(`💔 Haar Gaye! Total ${total} - ${res} -${currentBet}`); playLose(); }
-};
+};total} - ${res} +${currentBet*2}`); playWin(); }
+  else { setCoins(c=>c-currentBet); setBsMs
     { id: "down", title: "7 DOWN", sub: "Total 2–6", icon: "↓", odds: "1:1" },
     { id: "seven", title: "LUCKY 7", sub: "Total exactly 7", icon: "✦", odds: "4:1" },
     { id: "up", title: "7 UP", sub: "Total 8–12", icon: "↑", odds: "1:1" }

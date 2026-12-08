@@ -1,0 +1,6 @@
+{
+  "appId": "com.example.sevenupdownvip",
+  "appName": "7 UP DOWN VIP",
+  "webDir": "dist",
+  "server": { "androidScheme": "https" }
+}

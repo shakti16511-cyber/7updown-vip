@@ -46,6 +46,17 @@ export default function App() {
   const [colorChoice, setColorChoice] = useState("Red");
   const [colorResult, setColorResult] = useState("?");
   const [colorMsg, setColorMsg] = useState("Color Chuno Aur Jeeto!");
+  // MINES
+  const [mines, setMines] = useState([]);
+  const [revealed, setRevealed] = useState([]);
+  const [minesOver, setMinesOver] = useState(false);
+  const [minesWin, setMinesWin] = useState(0);
+  const [minesMsg, setMinesMsg] = useState("Bet lagake START dabao");
+  // COLOUR MATCHING
+  const [matchWord, setMatchWord] = useState("RED");
+  const [matchColor, setMatchColor] = useState("blue");
+  const [matchMsg, setMatchMsg] = useState("Sahi Colour Pe Click Karo!");
+  const [matchScore, setMatchScore] = useState(0);
 
   const winRate = rounds ? Math.round((wins / rounds) * 100) : 0;
   const currentBet = customBet === "" ? bet : Number(customBet);
@@ -57,7 +68,7 @@ export default function App() {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Could not load game.");
       setCoins(d.coins); setRounds(d.rounds); setWins(d.wins); setHistory(d.history || []);
-    } catch (e) { setError("Server se connection nahi ho raha. Server start karke dobara try karein."); }
+    } catch (e) { setError("Server se connection nahi ho raha."); }
   }
   useEffect(() => {
     loadState();
@@ -70,30 +81,24 @@ export default function App() {
   async function play() {
     if (busy || rolling) return;
     const stake = Number(currentBet);
-    if (!Number.isInteger(stake) || stake < 10 || stake > 5000) { setError("Bet 10 se 5000 virtual coins ke beech hona chahiye."); return; }
+    if (!Number.isInteger(stake) || stake < 10 || stake > 5000) { setError("Bet 10 se 5000 ke beech hona chahiye."); return; }
     if (stake > coins) { setError("Aapke paas itne coins nahi hain."); return; }
     setError(""); setResult(null); setBusy(true); setRolling(true);
     let tick = 0;
     const animation = setInterval(() => {
       setDice([1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]);
-      tick++;
-      if (tick > 12) clearInterval(animation);
+      tick++; if (tick > 12) clearInterval(animation);
     }, 85);
     try {
-      const response = await fetch(`${API}/api/play`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId, choice, amount: stake })
-      });
+      const response = await fetch(`${API}/api/play`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ playerId, choice, amount: stake }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Round failed.");
       await new Promise(resolve => setTimeout(resolve, 1150));
       clearInterval(animation);
-      setDice([data.die1, data.die2]);
-      playDice();
+      setDice([data.die1, data.die2]); playDice();
       if (data.won) playWin(); else playLose();
       setCoins(data.coins); setRounds(data.rounds); setWins(data.wins);
-      setHistory(old => [data, ...old].slice(0, 12));
-      setResult(data);
+      setHistory(old => [data, ...old].slice(0, 12)); setResult(data);
     } catch (e) { clearInterval(animation); setError(e.message); }
     finally { setRolling(false); setBusy(false); }
   }
@@ -103,16 +108,60 @@ export default function App() {
     const colors = ["Red", "Green", "Blue"];
     const res = colors[Math.floor(Math.random() * 3)];
     setColorResult(res);
-    if (res === colorChoice) {
-      setCoins(c => c + currentBet * 2);
-      setColorMsg(`🎉 JEET GAYE! ${res} Aaya +${currentBet*2} Coins`);
-      playWin();
+    if (res === colorChoice) { setCoins(c => c + currentBet * 2); setColorMsg(`🎉 JEET GAYE! ${res} Aaya +${currentBet*2} Coins`); playWin(); }
+    else { setCoins(c => c - currentBet); setColorMsg(`💔 HAAR GAYE! ${res} Aaya -${currentBet} Coins`); playLose(); }
+  };
+
+  // MINES LOGIC
+  const startMines = () => {
+    if (currentBet > coins) { setMinesMsg("Coins Khatam!"); return; }
+    setCoins(c => c - currentBet);
+    const arr = Array.from({length:25}, (_,i)=>i);
+    const bombIdx = [];
+    while (bombIdx.length < 3) { const r = Math.floor(Math.random()*25); if(!bombIdx.includes(r)) bombIdx.push(r); }
+    setMines(bombIdx); setRevealed([]); setMinesOver(false); setMinesWin(0); setMinesMsg("Koi ek box kholo! Bomb se bacho!");
+  };
+  const clickMine = (idx) => {
+    if (minesOver || mines.length===0) return;
+    if (revealed.includes(idx)) return;
+    if (mines.includes(idx)) {
+      setRevealed([...revealed, idx]); setMinesOver(true); setMinesMsg(`💥 BOMB! Haar Gaye -${currentBet} Coins`); playLose();
+      setRevealed([...Array(25).keys()]);
     } else {
-      setCoins(c => c - currentBet);
-      setColorMsg(`💔 HAAR GAYE! ${res} Aaya -${currentBet} Coins`);
-      playLose();
+      const newRev = [...revealed, idx];
+      setRevealed(newRev);
+      const winAmt = Math.floor(currentBet * 0.4 * newRev.length);
+      setMinesWin(winAmt);
+      setMinesMsg(`✅ Safe! Abhi tak +${winAmt} Coins - Cashout kar lo ya aage khelo`);
+      playWin();
     }
   };
+  const cashoutMines = () => {
+    if (minesOver || revealed.length===0) return;
+    setCoins(c => c + currentBet + minesWin);
+    setMinesMsg(`🎉 Cashout! +${currentBet + minesWin} Coins Mil Gaye`);
+    setMinesOver(true);
+  };
+
+  // COLOUR MATCHING LOGIC
+  const newMatchRound = () => {
+    const words = ["RED","GREEN","BLUE","YELLOW"];
+    const cols = ["red","green","blue","orange"];
+    const w = words[Math.floor(Math.random()*words.length)];
+    const col = cols[Math.floor(Math.random()*cols.length)];
+    setMatchWord(w); setMatchColor(col); setMatchMsg("Is word ka COLOUR kya hai? Sahi colour dabao!");
+  };
+  const checkMatch = (picked) => {
+    const wordToColor = { "RED":"red", "GREEN":"green", "BLUE":"blue", "YELLOW":"orange" };
+    const correct = wordToColor[matchWord];
+    if (picked === correct) {
+      setCoins(c=>c+20); setMatchScore(s=>s+1); setMatchMsg(`🎉 Sahi! +20 Coins - Score: ${matchScore+1}`);
+      playWin(); setTimeout(newMatchRound, 600);
+    } else {
+      setCoins(c=>Math.max(0,c-10)); setMatchMsg(`💔 Galat! Sahi colour ${correct} tha -10 Coins`); playLose(); setTimeout(newMatchRound, 600);
+    }
+  };
+  useEffect(()=>{ newMatchRound(); },[]);
 
   const options = [
     { id: "down", title: "7 DOWN", sub: "Total 2–6", icon: "↓", odds: "1:1" },
@@ -120,7 +169,6 @@ export default function App() {
     { id: "up", title: "7 UP", sub: "Total 8–12", icon: "↑", odds: "1:1" }
   ];
 
-  // ===== LOGIN SCREEN =====
   if (screen === "login") {
     return (
       <main className="shell" style={{display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", minHeight:"100vh", textAlign:"center", padding:20}}>
@@ -139,7 +187,6 @@ export default function App() {
     );
   }
 
-  // ===== HOME SCREEN =====
   if (screen === "home") {
     return (
       <main className="shell" style={{padding:20}}>
@@ -147,33 +194,34 @@ export default function App() {
           <div className="brand"><div className="brand-mark">7</div><div><b>UP DOWN <span>PRO</span></b><small>THE DICE CLUB • SHAKTI</small></div></div>
           <div className="wallet"><span>VIRTUAL BALANCE</span><b>◈ {money(coins)}</b></div>
         </header>
-
         <div style={{background:"linear-gradient(90deg,#FFD700,#FF6B00)", color:"#000", padding:15, borderRadius:15, marginTop:15, display:"flex", justifyContent:"space-between", alignItems:"center"}}>
           <div><b style={{fontSize:18}}>🎁 DAILY BONUS</b><div>Roz 100 Coins Free Lo</div></div>
           <button onClick={()=>{setCoins(c=>c+100); alert("100 Coins Mil Gaye!");}} style={{background:"#000", color:"#FFD700", border:"none", padding:"10px 15px", borderRadius:10, fontWeight:"900", cursor:"pointer"}}>CLAIM</button>
         </div>
-
-        <h2 style={{marginTop:20}}>🔥 Trending Games</h2>
-
+        <h2 style={{marginTop:20}}>🔥 Trending Games - 4 Games</h2>
         <div onClick={()=>setScreen("game")} style={{background:"#1e1e30", borderRadius:20, overflow:"hidden", marginBottom:15, cursor:"pointer", border:"1px solid #FFD700"}}>
-          <div style={{background:"linear-gradient(90deg,#6a11cb,#2575fc)", padding:20, display:"flex", justifyContent:"space-between", alignItems:"center"}}><div><h2 style={{margin:0}}>🎲 7 Up Down PRO</h2><p style={{margin:"5px 0", opacity:0.9}}>2x - 4x Tak Jeeto • Live Players: 1,234</p></div><div style={{fontSize:50}}>🎲</div></div>
+          <div style={{background:"linear-gradient(90deg,#6a11cb,#2575fc)", padding:20, display:"flex", justifyContent:"space-between", alignItems:"center"}}><div><h2 style={{margin:0}}>🎲 7 Up Down PRO</h2><p style={{margin:"5px 0", opacity:0.9}}>2x - 4x Tak Jeeto • Live: 1,234</p></div><div style={{fontSize:50}}>🎲</div></div>
           <div style={{padding:12, display:"flex", justifyContent:"space-between"}}><span>⭐ 4.8 • 10K+ Plays</span><button style={{background:"#FFD700", border:"none", padding:"8px 20px", borderRadius:10, fontWeight:"900"}}>PLAY ▶</button></div>
         </div>
-
         <div onClick={()=>setScreen("color")} style={{background:"#1e1e30", borderRadius:20, overflow:"hidden", marginBottom:15, cursor:"pointer"}}>
           <div style={{background:"linear-gradient(90deg,#ff416c,#ff4b2b)", padding:20, display:"flex", justifyContent:"space-between", alignItems:"center"}}><div><h2 style={{margin:0}}>🎨 Color Prediction</h2><p style={{margin:"5px 0", opacity:0.9}}>Red / Green / Blue • 2x Jeeto</p></div><div style={{fontSize:50}}>🎨</div></div>
           <div style={{padding:12, display:"flex", justifyContent:"space-between"}}><span>⭐ 4.7 • 8K+ Plays</span><button style={{background:"#FFD700", border:"none", padding:"8px 20px", borderRadius:10, fontWeight:"900"}}>PLAY ▶</button></div>
         </div>
-
-        <div style={{background:"#1e1e30", borderRadius:20, padding:20, opacity:0.6, textAlign:"center"}}><h3 style={{margin:0}}>🎡 Spin Wheel</h3><p>Jald Aa Raha Hai... Stay Tuned</p></div>
-
+        <div onClick={()=>setScreen("mines")} style={{background:"#1e1e30", borderRadius:20, overflow:"hidden", marginBottom:15, cursor:"pointer", border:"1px solid #22c55e"}}>
+          <div style={{background:"linear-gradient(90deg,#11998e,#38ef7d)", padding:20, display:"flex", justifyContent:"space-between", alignItems:"center"}}><div><h2 style={{margin:0}}>💣 Mines Pro</h2><p style={{margin:"5px 0", opacity:0.9}}>Bomb Se Bacho • 5x Tak Jeeto • NEW</p></div><div style={{fontSize:50}}>💣</div></div>
+          <div style={{padding:12, display:"flex", justifyContent:"space-between"}}><span>⭐ 4.9 • HOT 🔥</span><button style={{background:"#22c55e", border:"none", padding:"8px 20px", borderRadius:10, fontWeight:"900"}}>PLAY ▶</button></div>
+        </div>
+        <div onClick={()=>setScreen("colormatch")} style={{background:"#1e1e30", borderRadius:20, overflow:"hidden", marginBottom:15, cursor:"pointer", border:"1px solid #a855f7"}}>
+          <div style={{background:"linear-gradient(90deg,#8e2de2,#4a00e0)", padding:20, display:"flex", justifyContent:"space-between", alignItems:"center"}}><div><h2 style={{margin:0}}>🎨 Colour Matching</h2><p style={{margin:"5px 0", opacity:0.9}}>Dimag Wala Game • Fast • NEW</p></div><div style={{fontSize:50}}>🧠</div></div>
+          <div style={{padding:12, display:"flex", justifyContent:"space-between"}}><span>⭐ 4.8 • NEW</span><button style={{background:"#a855f7", border:"none", padding:"8px 20px", borderRadius:10, fontWeight:"900", color:"white"}}>PLAY ▶</button></div>
+        </div>
+        <div style={{background:"#1e1e30", borderRadius:20, padding:20, opacity:0.6, textAlign:"center"}}><h3 style={{margin:0}}>🎡 Spin Wheel</h3><p>Jald Aa Raha Hai...</p></div>
         <div style={{textAlign:"center", padding:"14px", fontWeight:"900", letterSpacing:"6px", color:"#FFD700", fontSize:"20px"}}>SHAKTI</div>
         <button onClick={()=>setScreen("login")} style={{width:"100%", marginTop:10, background:"transparent", color:"white", border:"1px solid #555", padding:10, borderRadius:10, cursor:"pointer"}}>Logout</button>
       </main>
     );
   }
 
-  // ===== COLOR GAME =====
   if (screen === "color") {
     return (
       <main className="shell" style={{padding:20, textAlign:"center"}}>
@@ -197,14 +245,67 @@ export default function App() {
     );
   }
 
-  // ===== MAIN 7 UP DOWN GAME - TERA PURANA WALA =====
+  if (screen === "mines") {
+    return (
+      <main className="shell" style={{padding:20, textAlign:"center"}}>
+        <header className="topbar">
+          <button onClick={()=>setScreen("home")} style={{background:"#333", color:"white", border:"none", padding:"8px 15px", borderRadius:10, cursor:"pointer"}}>⬅ Back</button>
+          <div className="wallet"><span>VIRTUAL BALANCE</span><b>◈ {money(coins)}</b></div>
+        </header>
+        <h1 style={{color:"#22c55e"}}>💣 MINES PRO</h1>
+        <p style={{fontWeight:"bold"}}>{minesMsg}</p>
+        <p>Bet: 🪙 {currentBet} | Jeet: 🪙 {minesWin} | Safe: {revealed.filter(i=>!mines.includes(i)).length}</p>
+        <div style={{display:"grid", gridTemplateColumns:"repeat(5,1fr)", gap:8, maxWidth:340, margin:"15px auto"}}>
+          {Array.from({length:25}, (_,i)=>{
+            const isRev = revealed.includes(i);
+            const isBomb = mines.includes(i);
+            return <button key={i} onClick={()=>clickMine(i)} style={{aspectRatio:"1", fontSize:22, borderRadius:12, border:"none", background: isRev ? (isBomb ? "#ef4444" : "#22c55e") : "#2a2a3f", color:"white", cursor:"pointer"}}>{isRev ? (isBomb ? "💣" : "💎") : "?"}</button>
+          })}
+        </div>
+        <div className="bet-controls" style={{justifyContent:"center"}}>
+          {[50,100,250].map(n=><button key={n} onClick={()=>{setBet(n);setCustomBet("");}} className={`chip ${currentBet===n?"active":""}`}>{n}</button>)}
+        </div>
+        <div style={{display:"flex", gap:10, marginTop:15}}>
+          <button onClick={startMines} className="play-button" style={{flex:1}}>START 💣</button>
+          <button onClick={cashoutMines} style={{flex:1, padding:15, background:"#22c55e", border:"none", borderRadius:12, fontWeight:"900", fontSize:16}}>CASHOUT 💰</button>
+        </div>
+        <p style={{fontSize:12, opacity:0.6, marginTop:10}}>3 Bomb Chhupe Hai • Jitna Aage Jaoge Utna Zyada Jeetoge</p>
+      </main>
+    );
+  }
+
+  if (screen === "colormatch") {
+    return (
+      <main className="shell" style={{padding:20, textAlign:"center"}}>
+        <header className="topbar">
+          <button onClick={()=>setScreen("home")} style={{background:"#333", color:"white", border:"none", padding:"8px 15px", borderRadius:10, cursor:"pointer"}}>⬅ Back</button>
+          <div className="wallet"><span>VIRTUAL BALANCE</span><b>◈ {money(coins)}</b></div>
+        </header>
+        <h1 style={{color:"#a855f7"}}>🧠 COLOUR MATCHING</h1>
+        <p>Score: {matchScore} | Sahi = +20 Coins | Galat = -10 Coins</p>
+        <p style={{fontWeight:"bold"}}>{matchMsg}</p>
+        <div style={{background:"#1e1e30", padding:30, borderRadius:20, margin:"15px 0"}}>
+          <div style={{fontSize:12, opacity:0.7}}>IS WORD KA COLOUR KYA HAI?</div>
+          <div style={{fontSize:60, fontWeight:"900", color: matchColor}}>{matchWord}</div>
+          <div style={{fontSize:12, opacity:0.6}}>Word mat dekho, Colour dekho!</div>
+        </div>
+        <div style={{display:"grid", gridTemplateColumns:"repeat(2,1fr)", gap:10}}>
+          <button onClick={()=>checkMatch("red")} style={{padding:20, background:"red", border:"none", borderRadius:15, color:"white", fontWeight:"900", fontSize:18}}>🔴 RED</button>
+          <button onClick={()=>checkMatch("green")} style={{padding:20, background:"green", border:"none", borderRadius:15, color:"white", fontWeight:"900", fontSize:18}}>🟢 GREEN</button>
+          <button onClick={()=>checkMatch("blue")} style={{padding:20, background:"blue", border:"none", borderRadius:15, color:"white", fontWeight:"900", fontSize:18}}>🔵 BLUE</button>
+          <button onClick={()=>checkMatch("orange")} style={{padding:20, background:"orange", border:"none", borderRadius:15, color:"white", fontWeight:"900", fontSize:18}}>🟡 YELLOW</button>
+        </div>
+        <button onClick={newMatchRound} style={{width:"100%", padding:12, background:"transparent", color:"white", border:"1px solid #555", borderRadius:12, marginTop:15}}>Next Round ⏭️</button>
+      </main>
+    );
+  }
+
   return <main className="shell">
     <header className="topbar">
       <button onClick={()=>setScreen("home")} style={{background:"#333", color:"white", border:"none", padding:"8px 15px", borderRadius:10, cursor:"pointer"}}>⬅ HOME</button>
       <div className="brand"><div className="brand-mark">7</div><div><b>UP DOWN <span>PRO</span></b><small>THE DICE CLUB</small></div></div>
       <div className="wallet"><span>VIRTUAL BALANCE</span><b>◈ {money(coins)}</b></div>
     </header>
-
     <section className="hero">
       <div className="eyebrow"><i /> LIVE DICE TABLE <i /></div>
       <h1>FEEL THE <em>THRILL.</em></h1>
@@ -217,7 +318,6 @@ export default function App() {
       <div className="roll-total">{rolling ? "ROLLING..." : result ? `TOTAL ${result.total}` : "PLACE YOUR BET"}</div>
       {result && <div className={`result-pill ${result.won ? "win" : "lose"}`}>{result.won ? `YOU WON +${money(result.profit)} COINS` : `YOU LOST ${money(Math.abs(result.profit))} COINS`}</div>}
     </section>
-
     <section className="game-panel">
       <div className="section-head"><div><span className="gold-label">01 / SELECT YOUR SIDE</span><h2>Choose an outcome</h2></div><span className="fair-tag">SERVER ROLLED</span></div>
       <div className="choices">
@@ -235,11 +335,9 @@ export default function App() {
       <button className="play-button" disabled={busy || rolling} onClick={play}>{busy ? "ROLLING THE DICE..." : "ROLL DICE  →"}</button>
       <p className="disclaimer">For entertainment only · Virtual coins have no cash value</p>
     </section>
-
     <section className="stats">
       <div><small>ROUNDS PLAYED</small><b>{rounds}</b></div><div><small>ROUNDS WON</small><b>{wins}</b></div><div><small>WIN RATE</small><b>{winRate}%</b></div>
     </section>
-
     <section className="lower-grid">
       <div className="list-panel"><div className="section-head"><div><span className="gold-label">YOUR ACTIVITY</span><h2>Recent rounds</h2></div></div>
         {history.length ? history.slice(0, 7).map((h, i) => <div className="history-row" key={h.id || i}><div className={`mini-dice ${h.won ? "good" : "bad"}`}>{h.total}</div><div className="history-info"><b>{h.choice === "seven" ? "Lucky 7" : h.choice === "up" ? "7 Up" : "7 Down"}</b><small>{new Date(h.createdAt).toLocaleString()}</small></div><strong className={h.won ? "positive" : "negative"}>{h.won ? "+" : "−"}{money(Math.abs(h.profit))}</strong></div>) : <div className="empty">Your rounds will appear here.</div>}

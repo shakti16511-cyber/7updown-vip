@@ -57,7 +57,22 @@ export default function App() {
   const [matchColor, setMatchColor] = useState("blue");
   const [matchMsg, setMatchMsg] = useState("Sahi Colour Pe Click Karo!");
   const [matchScore, setMatchScore] = useState(0);
-
+// 5 NEW GAMES
+const [wingoNum, setWingoNum] = useState("?");
+const [wingoMsg, setWingoMsg] = useState("Number Chuno!");
+const [wingoChoice, setWingoChoice] = useState(5);
+const [chickenPos, setChickenPos] = useState(0);
+const [chickenOver, setChickenOver] = useState(false);
+const [chickenMsg, setChickenMsg] = useState("START dabake murgi ko aage bhejo");
+const [vortexMsg, setVortexMsg] = useState("SPIN dabao aur jeeto!");
+const [vortexResult, setVortexResult] = useState("🌀");
+const [dtDragon, setDtDragon] = useState("?");
+const [dtTiger, setDtTiger] = useState("?");
+const [dtMsg, setDtMsg] = useState("Dragon ya Tiger chuno!");
+const [dtChoice, setDtChoice] = useState("Dragon");
+const [bsDice, setBsDice] = useState([1,1]);
+const [bsMsg, setBsMsg] = useState("BIG ya SMALL chuno!");
+const [bsChoice, setBsChoice] = useState("BIG");
   const winRate = rounds ? Math.round((wins / rounds) * 100) : 0;
   const currentBet = customBet === "" ? bet : Number(customBet);
   const potential = choice === "seven" ? currentBet * 4 : currentBet;

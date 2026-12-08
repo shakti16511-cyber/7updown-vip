@@ -150,4 +150,5 @@ export default function App() {
     </section>
     <footer><div className="brand small-brand"><div className="brand-mark">7</div><b>UP DOWN <span>VIP</span></b></div><p>Demo game · Virtual coins only · Play responsibly</p><small>© {new Date().getFullYear()} 7 UP DOWN VIP</small></footer>
   </main>;
+  <div style={{textAlign:"center", padding:"14px", fontWeight:"900", letterSpacing:"6px", color:"#FFD700", fontSize:"20px"}}>SHAKTI</div>
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { io } from "socket.io-client";
 
-const API = import.meta.env.VITE_API_URL || "";
+const API = "https://sevenupdown-vip.onrender.com";
 const newId = () => "p_" + (crypto.randomUUID ? crypto.randomUUID().replaceAll("-", "") : Math.random().toString(36).slice(2) + Date.now());
 const money = n => Number(n || 0).toLocaleString("en-IN");
 const faces = ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
@@ -40,7 +40,7 @@ export default function App() {
   }
   useEffect(() => {
     loadState();
-    const socket = io(API || window.location.origin, { transports: ["websocket", "polling"] });
+    const socket = io(API, { transports: ["websocket", "polling"] });
     socket.on("activity:init", items => setActivity(items || []));
     socket.on("round:update", item => setActivity(old => [item, ...old].slice(0, 8)));
     return () => socket.disconnect();

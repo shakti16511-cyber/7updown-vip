@@ -1,6 +1,9 @@
   
+
 import React, { useEffect, useState } from "react";
 import "./style.css";
+
+const API = "https://sevenupdown-vip.onrender.com";
 
 const games = [
   { id: "seven", name: "7 Up Down", icon: "🎲", tag: "POPULAR" },
@@ -18,47 +21,113 @@ export default function App() {
   const [player, setPlayer] = useState(
     localStorage.getItem("vip_name") || ""
   );
+  const [playerId, setPlayerId] = useState(
+    localStorage.getItem("vip_player_id") || ""
+  );
   const [name, setName] = useState("");
-  const [coins, setCoins] = useState(() => {
-    return Number(localStorage.getItem("vip_coins")) || 1000;
-  });
-  const [bet, setBet] = useState(50);
+  const [coins, setCoins] = useState(1000);
   const [choice, setChoice] = useState("up");
+  const [bet, setBet] = useState(50);
   const [dice, setDice] = useState([1, 1]);
   const [rolling, setRolling] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("Choose your prediction");
   const [history, setHistory] = useState([]);
   const [activeGame, setActiveGame] = useState("seven");
 
-  useEffect(() => {
-    localStorage.setItem("vip_coins", String(coins));
-  }, [coins]);
+  async function request(path, options = {}) {
+    const response = await fetch(API + path, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      }
+    });
 
-  function login(e) {
-    e.preventDefault();
-    if (!name.trim()) return;
-    setPlayer(name.trim());
-    localStorage.setItem("vip_name", name.trim());
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Server error");
+    }
+
+    return data;
   }
 
-  function play() {
-    if (rolling) return;
+  async function loadPlayer(id) {
+    try {
+      const data = await request(
+        "/api/state?playerId=" + encodeURIComponent(id)
+      );
 
-    if (!Number.isInteger(Number(bet)) || bet < 10 || bet > 5000) {
+      setCoins(data.player.coins);
+      setHistory(data.history || []);
+      return true;
+    } catch (error) {
+      setMessage(error.message);
+      return false;
+    }
+  }
+
+  useEffect(() => {
+    if (playerId) {
+      loadPlayer(playerId);
+    }
+  }, [playerId]);
+
+  async function login(e) {
+    e.preventDefault();
+
+    if (!name.trim() || loading) return;
+
+    setLoading(true);
+
+    try {
+      const data = await request("/api/login", {
+        method: "POST",
+        body: JSON.stringify({ name: name.trim() })
+      });
+
+      setPlayer(name.trim());
+      setPlayerId(data.player.id);
+
+      localStorage.setItem("vip_name", name.trim());
+      localStorage.setItem("vip_player_id", data.player.id);
+
+      setCoins(data.player.coins);
+      setHistory([]);
+      setMessage("Welcome to 7 UP DOWN PRO!");
+    } catch (error) {
+      alert("Login failed: " + error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function play() {
+    if (rolling || loading) return;
+
+    const stake = Number(bet);
+
+    if (!Number.isInteger(stake) || stake < 10 || stake > 5000) {
       setMessage("Bet 10 se 5000 coins ke beech rakho.");
       return;
     }
 
-    if (bet > coins) {
+    if (!playerId) {
+      setMessage("Please login again.");
+      return;
+    }
+
+    if (stake > coins) {
       setMessage("Coins kam hain!");
       return;
     }
 
     setRolling(true);
-    setMessage("Dice rolling...");
-    setCoins(c => c - Number(bet));
+    setMessage("Connecting to game server...");
 
     let ticks = 0;
+
     const animation = setInterval(() => {
       setDice([
         Math.ceil(Math.random() * 6),
@@ -66,55 +135,65 @@ export default function App() {
       ]);
       ticks++;
 
-      if (ticks >= 12) {
+      if (ticks >= 15) {
         clearInterval(animation);
-
-        const d1 = Math.ceil(Math.random() * 6);
-        const d2 = Math.ceil(Math.random() * 6);
-        const total = d1 + d2;
-
-        setDice([d1, d2]);
-
-        const won =
-          (choice === "up" && total >= 8) ||
-          (choice === "down" && total <= 6) ||
-          (choice === "lucky" && total === 7);
-
-        const profit = choice === "lucky"
-          ? Number(bet) * 4
-          : Number(bet);
-
-        if (won) {
-          setCoins(c => c + Number(bet) + profit);
-          setMessage(`🎉 YOU WON! +${profit} coins`);
-        } else {
-          setMessage(`😔 YOU LOST! Dice total: ${total}`);
-        }
-
-        setHistory(old => [
-          {
-            id: Date.now(),
-            dice: `${d1} + ${d2}`,
-            total,
-            choice,
-            result: won ? "WIN" : "LOSS",
-            amount: won ? profit : Number(bet)
-          },
-          ...old
-        ].slice(0, 10));
-
-        setRolling(false);
+        finishPlay(stake);
       }
     }, 100);
   }
 
-  if (!player) {
+  async function finishPlay(stake) {
+    try {
+      const data = await request("/api/play", {
+        method: "POST",
+        body: JSON.stringify({
+          playerId,
+          choice,
+          amount: stake
+        })
+      });
+
+      const result = data.result;
+
+      setDice(result.dice);
+      setCoins(data.player.coins);
+      setHistory(old => [result, ...old].slice(0, 20));
+
+      if (result.won) {
+        setMessage(
+          `🎉 YOU WON! +${result.profit} coins`
+        );
+      } else {
+        setMessage(
+          `😔 YOU LOST! Dice total: ${result.total}`
+        );
+      }
+    } catch (error) {
+      setMessage("Error: " + error.message);
+      await loadPlayer(playerId);
+    } finally {
+      setRolling(false);
+    }
+  }
+
+  function logout() {
+    localStorage.removeItem("vip_name");
+    localStorage.removeItem("vip_player_id");
+    setPlayer("");
+    setPlayerId("");
+    setCoins(1000);
+    setHistory([]);
+    setMessage("Please login");
+  }
+
+  if (!player || !playerId) {
     return (
       <main className="login-page">
         <div className="login-card">
           <div className="logo">🎲</div>
           <h1>7 UP DOWN <span>PRO</span></h1>
           <p>WELCOME TO THE GAME</p>
+
           <form onSubmit={login}>
             <input
               value={name}
@@ -122,8 +201,11 @@ export default function App() {
               placeholder="Enter your player name"
               maxLength={20}
             />
-            <button type="submit">ENTER GAME →</button>
+            <button type="submit" disabled={loading}>
+              {loading ? "CONNECTING..." : "ENTER GAME →"}
+            </button>
           </form>
+
           <small>Virtual coins only • No real-money deposits</small>
         </div>
       </main>
@@ -134,14 +216,16 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">🎲 7 UP <span>DOWN PRO</span></div>
-        <div className="wallet">🪙 {coins.toLocaleString("en-IN")}</div>
+        <div className="wallet">
+          🪙 {coins.toLocaleString("en-IN")}
+        </div>
       </header>
 
       <section className="welcome">
         <div>
           <small>WELCOME BACK</small>
           <h2>{player} 👋</h2>
-          <p>Ready for your next round?</p>
+          <p>Your server-connected game account</p>
         </div>
         <div className="avatar">👤</div>
       </section>
@@ -158,6 +242,7 @@ export default function App() {
           <h2>🎮 All Games</h2>
           <span>9 GAMES</span>
         </div>
+
         <div className="games-grid">
           {games.map(game => (
             <button
@@ -182,18 +267,23 @@ export default function App() {
       <section className="game-panel">
         <div className="section-heading">
           <h2>🎲 7 UP DOWN</h2>
-          <span>LIVE DEMO</span>
+          <span>SERVER GAME</span>
         </div>
 
         <div className="dice-area">
-          <div className={`die ${rolling ? "shake" : ""}`}>{dice[0]}</div>
+          <div className={`die ${rolling ? "shake" : ""}`}>
+            {dice[0]}
+          </div>
           <div className="plus">+</div>
-          <div className={`die ${rolling ? "shake" : ""}`}>{dice[1]}</div>
+          <div className={`die ${rolling ? "shake" : ""}`}>
+            {dice[1]}
+          </div>
         </div>
 
         <p className="game-message">{message}</p>
 
         <h3>Choose your prediction</h3>
+
         <div className="choices">
           <button
             className={choice === "down" ? "active down" : "down"}
@@ -203,6 +293,7 @@ export default function App() {
             <b>7 DOWN</b>
             <small>Total 2–6 · 1:1</small>
           </button>
+
           <button
             className={choice === "lucky" ? "active lucky" : "lucky"}
             onClick={() => setChoice("lucky")}
@@ -211,6 +302,7 @@ export default function App() {
             <b>LUCKY 7</b>
             <small>Total 7 · 4:1</small>
           </button>
+
           <button
             className={choice === "up" ? "active up" : "up"}
             onClick={() => setChoice("up")}
@@ -222,6 +314,7 @@ export default function App() {
         </div>
 
         <h3>Select your virtual bet</h3>
+
         <div className="bet-options">
           {[50, 100, 250, 500].map(amount => (
             <button
@@ -243,7 +336,6 @@ export default function App() {
           value={bet}
           onChange={e => setBet(Number(e.target.value))}
           disabled={rolling}
-          placeholder="Enter bet"
         />
 
         <button
@@ -253,15 +345,16 @@ export default function App() {
         >
           {rolling ? "ROLLING DICE..." : "ROLL DICE 🎲"}
         </button>
+
         <small className="demo-note">
-          Demo game. Results are random and coins have no cash value.
+          Server-connected demo • Virtual coins only
         </small>
       </section>
 
       <section className="section history">
         <div className="section-heading">
           <h2>📜 Recent History</h2>
-          <span>LAST 10</span>
+          <span>LAST 20</span>
         </div>
 
         {history.length === 0 ? (
@@ -270,11 +363,16 @@ export default function App() {
           history.map(item => (
             <div className="history-row" key={item.id}>
               <div>
-                <b>{item.dice} = {item.total}</b>
+                <b>
+                  {Array.isArray(item.dice)
+                    ? item.dice.join(" + ")
+                    : item.dice} = {item.total}
+                </b>
                 <small>{item.choice.toUpperCase()}</small>
               </div>
-              <strong className={item.result === "WIN" ? "win" : "loss"}>
-                {item.result === "WIN" ? "+" : "-"}{item.amount}
+              <strong className={item.won ? "win" : "loss"}>
+                {item.won ? "+" : "-"}
+                {item.won ? item.profit : item.amount}
               </strong>
             </div>
           ))
@@ -284,11 +382,9 @@ export default function App() {
       <footer>
         <b>7 UP DOWN PRO</b>
         <p>Play responsibly • Virtual coins only</p>
-        <button onClick={() => {
-          localStorage.removeItem("vip_name");
-          setPlayer("");
-        }}>LOG OUT</button>
+        <button onClick={logout}>LOG OUT</button>
       </footer>
     </div>
   );
 }
+

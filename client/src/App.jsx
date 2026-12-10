@@ -7,14 +7,14 @@ const API = "https://sevenupdown-vip.onrender.com";
 
 const games = [
   { id: "seven", name: "7 Up Down", icon: "🎲", tag: "POPULAR" },
-  { id: "wingo", name: "Wingo", icon: "🎯", tag: "SOON" },
-  { id: "dragon", name: "Dragon Tiger", icon: "🐉", tag: "SOON" },
-  { id: "mines", name: "Mines", icon: "💣", tag: "SOON" },
-  { id: "chicken", name: "Chicken Road", icon: "🐔", tag: "SOON" },
-  { id: "color", name: "Color Prediction", icon: "🎨", tag: "SOON" },
-  { id: "vortex", name: "Vortex", icon: "🌀", tag: "SOON" },
-  { id: "bigsmall", name: "Big Small", icon: "📊", tag: "SOON" },
-  { id: "match", name: "Color Match", icon: "🌈", tag: "SOON" }
+  { id: "wingo", name: "Wingo", icon: "🎯", tag: "LIVE" },
+  { id: "dragon", name: "Dragon Tiger", icon: "🐉", tag: "LIVE" },
+  { id: "mines", name: "Mines", icon: "💣", tag: "LIVE" },
+  { id: "chicken", name: "Chicken Road", icon: "🐔", tag: "LIVE" },
+  { id: "color", name: "Color Prediction", icon: "🎨", tag: "LIVE" },
+  { id: "vortex", name: "Vortex", icon: "🌀", tag: "LIVE" },
+  { id: "bigsmall", name: "Big Small", icon: "📊", tag: "LIVE" },
+  { id: "match", name: "Color Match", icon: "🌈", tag: "LIVE" }
 ];
 
 export default function App() {
@@ -212,6 +212,8 @@ export default function App() {
     );
   }
 
+  const activeGameData = games.find(g => g.id === activeGame) || games[0];
+
   return (
     <div className="app">
       <header className="topbar">
@@ -249,11 +251,8 @@ export default function App() {
               className={`game-card ${activeGame === game.id ? "selected" : ""}`}
               key={game.id}
               onClick={() => {
-                if (game.id === "seven") {
-                  setActiveGame("seven");
-                } else {
-                  setMessage(`${game.name} is coming soon!`);
-                }
+                setActiveGame(game.id);
+                setMessage("Choose your prediction");
               }}
             >
               <span className="game-icon">{game.icon}</span>
@@ -266,89 +265,105 @@ export default function App() {
 
       <section className="game-panel">
         <div className="section-heading">
-          <h2>🎲 7 UP DOWN</h2>
-          <span>SERVER GAME</span>
+          <h2>{activeGameData.icon} {activeGameData.name.toUpperCase()}</h2>
+          <span>{activeGame === "seven" ? "SERVER GAME" : "GAME SELECTED"}</span>
         </div>
 
-        <div className="dice-area">
-          <div className={`die ${rolling ? "shake" : ""}`}>
-            {dice[0]}
-          </div>
-          <div className="plus">+</div>
-          <div className={`die ${rolling ? "shake" : ""}`}>
-            {dice[1]}
-          </div>
-        </div>
+        {activeGame === "seven" ? (
+          <>
+            <div className="dice-area">
+              <div className={`die ${rolling ? "shake" : ""}`}>
+                {dice[0]}
+              </div>
+              <div className="plus">+</div>
+              <div className={`die ${rolling ? "shake" : ""}`}>
+                {dice[1]}
+              </div>
+            </div>
 
-        <p className="game-message">{message}</p>
+            <p className="game-message">{message}</p>
 
-        <h3>Choose your prediction</h3>
+            <h3>Choose your prediction</h3>
 
-        <div className="choices">
-          <button
-            className={choice === "down" ? "active down" : "down"}
-            onClick={() => setChoice("down")}
-            disabled={rolling}
-          >
-            <b>7 DOWN</b>
-            <small>Total 2–6 · 1:1</small>
-          </button>
+            <div className="choices">
+              <button
+                className={choice === "down" ? "active down" : "down"}
+                onClick={() => setChoice("down")}
+                disabled={rolling}
+              >
+                <b>7 DOWN</b>
+                <small>Total 2–6 · 1:1</small>
+              </button>
 
-          <button
-            className={choice === "lucky" ? "active lucky" : "lucky"}
-            onClick={() => setChoice("lucky")}
-            disabled={rolling}
-          >
-            <b>LUCKY 7</b>
-            <small>Total 7 · 4:1</small>
-          </button>
+              <button
+                className={choice === "lucky" ? "active lucky" : "lucky"}
+                onClick={() => setChoice("lucky")}
+                disabled={rolling}
+              >
+                <b>LUCKY 7</b>
+                <small>Total 7 · 4:1</small>
+              </button>
 
-          <button
-            className={choice === "up" ? "active up" : "up"}
-            onClick={() => setChoice("up")}
-            disabled={rolling}
-          >
-            <b>7 UP</b>
-            <small>Total 8–12 · 1:1</small>
-          </button>
-        </div>
+              <button
+                className={choice === "up" ? "active up" : "up"}
+                onClick={() => setChoice("up")}
+                disabled={rolling}
+              >
+                <b>7 UP</b>
+                <small>Total 8–12 · 1:1</small>
+              </button>
+            </div>
 
-        <h3>Select your virtual bet</h3>
+            <h3>Select your virtual bet</h3>
 
-        <div className="bet-options">
-          {[50, 100, 250, 500].map(amount => (
+            <div className="bet-options">
+              {[50, 100, 250, 500].map(amount => (
+                <button
+                  key={amount}
+                  className={bet === amount ? "bet-active" : ""}
+                  onClick={() => setBet(amount)}
+                  disabled={rolling}
+                >
+                  {amount}
+                </button>
+              ))}
+            </div>
+
+            <input
+              className="bet-input"
+              type="number"
+              min="10"
+              max="5000"
+              value={bet}
+              onChange={e => setBet(Number(e.target.value))}
+              disabled={rolling}
+            />
+
             <button
-              key={amount}
-              className={bet === amount ? "bet-active" : ""}
-              onClick={() => setBet(amount)}
+              className="play-button"
+              onClick={play}
               disabled={rolling}
             >
-              {amount}
+              {rolling ? "ROLLING DICE..." : "ROLL DICE 🎲"}
             </button>
-          ))}
-        </div>
 
-        <input
-          className="bet-input"
-          type="number"
-          min="10"
-          max="5000"
-          value={bet}
-          onChange={e => setBet(Number(e.target.value))}
-          disabled={rolling}
-        />
-
-        <button
-          className="play-button"
-          onClick={play}
-          disabled={rolling}
-        >
-          {rolling ? "ROLLING DICE..." : "ROLL DICE 🎲"}
-        </button>
-
-        <small className="demo-note">
-          Server-connected demo • Virtual coins only
-        </small>
+            <small className="demo-note">
+              Server-connected demo • Virtual coins only
+            </small>
+          </>
+        ) : (
+          <>
+            <p className="game-message">{message}</p>
+            <div className="dice-area">
+              <div className="die">{activeGameData.icon}</div>
+            </div>
+            <h3>{activeGameData.name} selected</h3>
+            <p className="game-message">Ab is game ka panel khul gaya hai. Iska alag gameplay yahan aayega.</p>
+            <small className="demo-note">
+              Server-connected demo • Virtual coins only
+            </small>
+          </>
+        )}
       </section>
 
       <section className="section history">

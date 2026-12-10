@@ -373,39 +373,119 @@ function VortexGame({ coins, setCoins, bet, setBet, addHistory }) {
 }
 
 function BigSmallGame({ coins, setCoins, bet, setBet, addHistory }) {
-  const [d1, setD1] = useState("?");
-  const [d2, setD2] = useState("?");
-  const [pick, setPick] = useState("big");
-  const [msg, setMsg] = useState("Big (8-12) ya Small (2-6) chuno");
+  const [num, setNum] = useState("?");
+  const [pick, setPick] = useState(null);
+  const [msg, setMsg] = useState("Big Small - Green / Red / Number chuno");
+  const [multi, setMulti] = useState(1);
+  const [timeLeft, setTimeLeft] = useState(60);
+  const [period, setPeriod] = useState("202612100001");
+  const [tab, setTab] = useState("1Min");
+  const [history, setHistory] = useState([]);
+  const [popup, setPopup] = useState(null);
+
+  useEffect(() => {
+    const t = setInterval(() => setTimeLeft((s) => (s <= 1 ? 60 : s - 1)), 1000);
+    return () => clearInterval(t);
+  }, []);
+
   function play() {
-    if (bet > coins) return setMsg("Coins kam hain!");
-    let a = Math.floor(Math.random() * 6) + 1;
-    let b = Math.floor(Math.random() * 6) + 1;
-    setD1(a); setD2(b);
-    let total = a + b;
-    let won = (pick === "big" && total >= 8) || (pick === "small" && total <= 6);
+    if (!pick) return setMsg("Pehle Green / Red / Number / Big / Small chuno");
+    if (bet * multi > coins) return setMsg("Coins kam hain!");
+    const n = Math.floor(Math.random() * 10);
+    setNum(n);
+    let color = n === 0 ? "red-violet" : n === 5 ? "green-violet" : n % 2 === 0 ? "red" : "green";
+    let bs = n >= 5 ? "Big" : "Small";
+    let won = false;
+    if (pick === color || pick === String(n) || pick === bs) won = true;
+    if (pick === "red" && color === "red-violet") won = true;
+    if (pick === "green" && color === "green-violet") won = true;
+
     if (won) {
-      setCoins((c) => c + bet);
-      setMsg(`🎉 WON! Total ${total}`);
+      const win = bet * multi * 2;
+      setCoins((c) => c + win);
+      setMsg(`👑 WON! ${n} • ${bs} • ${color} +${win}`);
+      setPopup({ win, n, bs, color });
     } else {
-      setCoins((c) => c - bet);
-      setMsg(`😔 LOST! Total ${total}`);
+      setCoins((c) => c - bet * multi);
+      setMsg(`😔 LOST! ${n} • ${bs} • ${color} -${bet * multi}`);
+      setPopup({ win: 0, n, bs, color });
     }
-    addHistory({ id: Date.now(), dice: [a, b], total, choice: "BIGSMALL-" + pick, won, profit: bet, amount: bet });
+    setHistory((h) => [{ period, num: n, bs, color }, ...h].slice(0, 10));
+    addHistory({ id: Date.now(), dice: [n], total: n, choice: "BIGSMALL-" + pick, won, profit: bet * multi * 2, amount: bet * multi });
+    setPeriod((p) => String(Number(p) + 1));
+    setTimeout(() => setPopup(null), 3000);
   }
+
   return (
-    <div>
-      <div className="dice-area"><div className="die">{d1}</div><div className="plus">+</div><div className="die">{d2}</div></div>
-      <p className="game-message">{msg}</p>
-      <div className="choices">
-        {["big", "small"].map((p) => (
-          <button key={p} className={pick === p ? "active" : ""} onClick={() => setPick(p)}><b>{p.toUpperCase()}</b></button>
+    <div style={{ background: "#0a0a0a", border: "1px solid #d4af37", borderRadius: 16, padding: 12 }}>
+      <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+        {["1Min", "3Min", "5Min", "10Min"].map((t) => (
+          <button key={t} onClick={() => setTab(t)} style={{ flex: 1, padding: 10, borderRadius: 10, background: tab === t ? "linear-gradient(135deg,#f5d67b,#d4af37)" : "#1a1a1a", color: tab === t ? "#000" : "#fff", fontWeight: 800, border: "1px solid #d4af37", fontSize: 12 }}>Win Go<br />{t}</button>
         ))}
       </div>
+
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#1a1a1a", padding: 12, borderRadius: 12, border: "1px solid #d4af37" }}>
+        <div>
+          <small style={{ color: "#d4af37" }}>TIME REMAINING - BIG SMALL {tab}</small>
+          <h2 style={{ color: "#fff" }}>00:{String(timeLeft).padStart(2, "0")}</h2>
+          <p style={{ color: "#aaa", fontSize: 12 }}>{period}</p>
+        </div>
+        <div style={{ width: 60, height: 60, borderRadius: "50%", background: "linear-gradient(135deg,#f5d67b,#d4af37)", color: "#000", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28, fontWeight: 900 }}>{num}</div>
+      </div>
+
+      <p style={{ color: "#d4af37", textAlign: "center", margin: "10px 0" }}>{msg}</p>
+
+      <div style={{ display: "flex", gap: 8 }}>
+        <button onClick={() => setPick("green")} style={{ flex: 1, padding: 14, borderRadius: 10, background: "#16a34a", color: "#fff", fontWeight: 800, border: pick === "green" ? "3px solid #d4af37" : "none" }}>Green</button>
+        <button onClick={() => setPick("violet")} style={{ flex: 1, padding: 14, borderRadius: 10, background: "#7c3aed", color: "#fff", fontWeight: 800, border: pick === "violet" ? "3px solid #d4af37" : "none" }}>Violet</button>
+        <button onClick={() => setPick("red")} style={{ flex: 1, padding: 14, borderRadius: 10, background: "#dc2626", color: "#fff", fontWeight: 800, border: pick === "red" ? "3px solid #d4af37" : "none" }}>Red</button>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 8, marginTop: 12 }}>
+        {[0,1,2,3,4,5,6,7,8,9].map((n) => (
+          <button key={n} onClick={() => setPick(String(n))} style={{ padding: 12, borderRadius: "50%", background: pick === String(n) ? "#d4af37" : "#111", color: pick === String(n) ? "#000" : "#fff", border: "2px solid #d4af37", fontWeight: 800, fontSize: 18 }}>{n}</button>
+        ))}
+      </div>
+
+      <div style={{ display: "flex", gap: 6, marginTop: 12, flexWrap: "wrap" }}>
+        <button onClick={() => setPick(String(Math.floor(Math.random() * 10)))} style={{ background: "#333", color: "#d4af37", border: "1px solid #d4af37", padding: "8px 12px", borderRadius: 20 }}>Random</button>
+        {[1,5,10,20,50,100].map((m) => (
+          <button key={m} onClick={() => setMulti(m)} style={{ background: multi === m ? "#d4af37" : "#1a1a1a", color: multi === m ? "#000" : "#fff", border: "1px solid #d4af37", padding: "8px 10px", borderRadius: 20, fontWeight: 800 }}>X{m}</button>
+        ))}
+      </div>
+
+      <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+        <button onClick={() => setPick("Big")} style={{ flex: 1, padding: 14, borderRadius: 10, background: pick === "Big" ? "#d4af37" : "#1a1a1a", color: pick === "Big" ? "#000" : "#fff", border: "1px solid #d4af37", fontWeight: 800 }}>Big</button>
+        <button onClick={() => setPick("Small")} style={{ flex: 1, padding: 14, borderRadius: 10, background: pick === "Small" ? "#d4af37" : "#1a1a1a", color: pick === "Small" ? "#000" : "#fff", border: "1px solid #d4af37", fontWeight: 800 }}>Small</button>
+      </div>
+
+      <p style={{ color: "#d4af37", fontSize: 13, marginTop: 10 }}>Pick: {pick || "Kuch chuno"} | Total: {bet * multi}</p>
       <BetBox bet={bet} setBet={setBet} />
-      <button className="play-button" onClick={play}>PLAY 📊</button>
+      <button className="play-button" onClick={play} style={{ background: "linear-gradient(135deg,#f5d67b,#d4af37)", color: "#000" }}>PLAY BIG SMALL 👑</button>
+
+      <div style={{ marginTop: 14, background: "#111", borderRadius: 12, padding: 10, border: "1px solid #333" }}>
+        <h3 style={{ color: "#d4af37", fontSize: 14 }}>📜 Game History</h3>
+        <div style={{ display: "grid", gridTemplateColumns: "1.2fr 0.8fr 1fr 1fr", fontSize: 12, color: "#aaa", padding: "8px 0" }}><span>Period</span><span>Number</span><span>Big Small</span><span>Color</span></div>
+        {history.map((h, i) => (
+          <div key={i} style={{ display: "grid", gridTemplateColumns: "1.2fr 0.8fr 1fr 1fr", fontSize: 12, padding: "6px 0", borderTop: "1px solid #222" }}><span>{h.period.slice(-4)}</span><b style={{ color: "#d4af37" }}>{h.num}</b><span>{h.bs}</span><span>{h.color}</span></div>
+        ))}
+        {history.length === 0 && <p style={{ color: "#777", fontSize: 12, textAlign: "center" }}>Abhi koi history nahi hai</p>}
+      </div>
+
+      {popup && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.8)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 99 }}>
+          <div style={{ background: "#111", border: "2px solid #d4af37", borderRadius: 20, padding: 24, textAlign: "center", width: "85%" }}>
+            <div style={{ fontSize: 50 }}>👑</div>
+            <h2 style={{ color: "#d4af37" }}>{popup.win > 0 ? "Congratulations" : "Try Again"}</h2>
+            <p style={{ color: "#ccc", margin: "8px 0" }}>Lottery results - {popup.color} • {popup.n} • {popup.bs}</p>
+            <h1 style={{ color: "#d4af37" }}>{popup.win > 0 ? `+${popup.win} Coins` : "0 Coins"}</h1>
+            <small style={{ color: "#aaa" }}>3 seconds auto close</small>
+          </div>
+        </div>
+      )}
     </div>
   );
+}
 }
 
 function MatchGame({ coins, setCoins, bet, setBet, addHistory }) {

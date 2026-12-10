@@ -385,3 +385,6 @@ function MatchGame({ coins, setCoins, bet, setBet, addHistory }) {
     </div>
   );
 }
+}   <- Part 2 khatam
+
+export default function App() {   <- Part 3 shuru

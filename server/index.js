@@ -1,91 +1,160 @@
+
 const express = require("express");
-const http = require("http");
 const cors = require("cors");
 const crypto = require("crypto");
-const fs = require("fs");
-const path = require("path");
-const { Server } = require("socket.io");
 
 const app = express();
-const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: "*" } });
+
 app.use(cors());
 app.use(express.json());
 
-const PORT = process.env.PORT || 4000;
-const DB_FILE = path.join(__dirname, "data.json");
-const STARTING_COINS = 10000;
-let db = { players: {}, history: [] };
+const PORT = process.env.PORT || 5000;
 
-try {
-  if (fs.existsSync(DB_FILE)) db = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
-} catch (e) {
-  console.error("Could not read data file; starting fresh.", e.message);
-}
-function save() {
-  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
-}
+const players = new Map();
+const history = [];
+
 function getPlayer(id) {
-  if (!/^[a-zA-Z0-9_-]{8,80}$/.test(String(id || ""))) return null;
-  if (!db.players[id]) db.players[id] = { coins: STARTING_COINS, rounds: 0, wins: 0 };
-  return db.players[id];
+  if (!id) return null;
+
+  if (!players.has(id)) {
+    players.set(id, {
+      id,
+      coins: 1000,
+      rounds: 0,
+      wins: 0
+    });
+  }
+
+  return players.get(id);
 }
-function publicHistory() { return db.history.slice(0, 12); }
+
+app.get("/", (req, res) => {
+  res.json({
+    status: "online",
+    message: "7 UP DOWN PRO server is running"
+  });
+});
+
+app.post("/api/login", (req, res) => {
+  const { name } = req.body;
+
+  if (!name || !name.trim()) {
+    return res.status(400).json({
+      error: "Player name required"
+    });
+  }
+
+  const id = crypto.randomUUID();
+  const player = getPlayer(id);
+
+  player.name = name.trim();
+
+  res.json({
+    success: true,
+    player
+  });
+});
 
 app.get("/api/state", (req, res) => {
-  const player = getPlayer(req.query.playerId);
-  if (!player) return res.status(400).json({ error: "A valid playerId is required." });
-  save();
-  res.json({ coins: player.coins, rounds: player.rounds, wins: player.wins, history: publicHistory() });
+  const { playerId } = req.query;
+  const player = getPlayer(playerId);
+
+  if (!player) {
+    return res.status(400).json({
+      error: "Player ID required"
+    });
+  }
+
+  res.json({
+    player,
+    history: history.filter(
+      item => item.playerId === playerId
+    ).slice(0, 20)
+  });
 });
 
 app.post("/api/play", (req, res) => {
-  const { playerId, choice, amount } = req.body || {};
+  const { playerId, choice, amount } = req.body;
+
   const player = getPlayer(playerId);
   const stake = Number(amount);
-  if (!player) return res.status(400).json({ error: "Invalid player session." });
-  if (!["down", "seven", "up"].includes(choice)) return res.status(400).json({ error: "Choose 7 UP, 7 DOWN or Lucky 7." });
-  if (!Number.isInteger(stake) || stake < 10 || stake > 5000) return res.status(400).json({ error: "Bet must be 10–5000 virtual coins." });
-  if (stake > player.coins) return res.status(400).json({ error: "Not enough virtual coins." });
 
-  // Server-side cryptographic dice rolls; the browser cannot choose the outcome.
-  const die1 = crypto.randomInt(1, 7);
-  const die2 = crypto.randomInt(1, 7);
-  const total = die1 + die2;
-  const result = total < 7 ? "down" : total === 7 ? "seven" : "up";
-  const won = result === choice;
-  // Net payout: winning 7 UP/DOWN returns stake + equal profit; Lucky 7 pays 4:1 profit.
-  const profit = won ? stake * (choice === "seven" ? 4 : 1) : -stake;
-  player.coins += profit;
-  player.rounds += 1;
-  if (won) player.wins += 1;
+  if (!player) {
+    return res.status(400).json({
+      error: "Invalid player"
+    });
+  }
 
-  const record = {
-    id: crypto.randomUUID(), choice, amount: stake, die1, die2, total,
-    result, won, profit, createdAt: new Date().toISOString()
+  if (!Number.isInteger(stake) || stake < 10 || stake > 5000) {
+    return res.status(400).json({
+      error: "Bet must be between 10 and 5000"
+    });
+  }
+
+  if (!["up", "down", "lucky"].includes(choice)) {
+    return res.status(400).json({
+      error: "Invalid choice"
+    });
+  }
+
+  if (stake > player.coins) {
+    return res.status(400).json({
+      error: "Not enough coins"
+    });
+  }
+
+  const dice1 = crypto.randomInt(1, 7);
+  const dice2 = crypto.randomInt(1, 7);
+  const total = dice1 + dice2;
+
+  const won =
+    (choice === "up" && total >= 8) ||
+    (choice === "down" && total <= 6) ||
+    (choice === "lucky" && total === 7);
+
+  const profit = choice === "lucky"
+    ? stake * 4
+    : stake;
+
+  player.coins -= stake;
+
+  if (won) {
+    player.coins += stake + profit;
+    player.wins++;
+  }
+
+  player.rounds++;
+
+  const result = {
+    id: crypto.randomUUID(),
+    playerId,
+    dice: [dice1, dice2],
+    total,
+    choice,
+    amount: stake,
+    won,
+    profit: won ? profit : 0,
+    coins: player.coins,
+    createdAt: new Date().toISOString()
   };
-  db.history.unshift({ ...record, playerTag: "Player " + String(playerId).slice(-4) });
-  db.history = db.history.slice(0, 50);
-  save();
 
-  io.emit("round:update", {
-    playerTag: "Player " + String(playerId).slice(-4),
-    total, result, won, createdAt: record.createdAt
+  history.unshift(result);
+
+  res.json({
+    success: true,
+    result,
+    player
   });
-  res.json({ ...record, coins: player.coins, rounds: player.rounds, wins: player.wins });
 });
 
-app.get("/api/health", (_, res) => res.json({ ok: true, game: "7 UP DOWN VIP" }));
-app.use(express.static(path.join(__dirname, "../client/dist")));
-app.get("*", (req, res, next) => {
-  if (req.path.startsWith("/api/")) return next();
-  const index = path.join(__dirname, "../client/dist/index.html");
-  if (fs.existsSync(index)) return res.sendFile(index);
-  res.status(404).send("Build the client first: npm run build");
+app.get("/api/leaderboard", (req, res) => {
+  const leaderboard = [...players.values()]
+    .sort((a, b) => b.wins - a.wins)
+    .slice(0, 10);
+
+  res.json(leaderboard);
 });
 
-io.on("connection", socket => {
-  socket.emit("activity:init", publicHistory().slice(0, 8));
+app.listen(PORT, () => {
+  console.log(`7 UP DOWN PRO running on port ${PORT}`);
 });
-
-server.listen(PORT, () => console.log(`7 UP DOWN VIP server running on http://localhost:${PORT}`));

@@ -20,7 +20,7 @@ function BetBox({ bet, setBet, disabled }) {
     <>
       <h3>Select your virtual bet</h3>
       <div className="bet-options">
-        {[50, 100, 250, 500].map((a) => (
+        {[50, 100, 250, 500,  500,  1000,  2000,  5000].map((a) => (
           <button key={a} className={bet === a ? "bet-active" : ""} onClick={() => setBet(a)} disabled={disabled}>
             {a}
           </button>
@@ -31,23 +31,23 @@ function BetBox({ bet, setBet, disabled }) {
   );
 }
 
-function WingoGame({ coins, setCoins, bet, setBet, addHistory }) {
+function WingoGame({ balance, set balance, bet, setBet, addHistory }) {
   const [num, setNum] = useState("?");
   const [pick, setPick] = useState("red");
   const [msg, setMsg] = useState("Pick Green / Violet / Red / Number / Big / Small");
   const [multi, setMulti] = useState(1);
-  const [timeLeft, setTimeLeft] = useState(60);
+  const [timeLeft, setTimeLeft] = useState(30);
   const [period, setPeriod] = useState("202612100001");
 
   useEffect(() => {
     const t = setInterval(() => {
-      setTimeLeft((s) => (s <= 1 ? 60 : s - 1));
+      setTimeLeft((s) => (s <= 1 ? 30 : s - 1));
     }, 1000);
     return () => clearInterval(t);
   }, []);
 
   function play() {
-    if (bet * multi > coins) return setMsg("Coins kam hain!");
+    if (bet * multi > balance) return setMsg("balance kam hain!");
     const n = Math.floor(Math.random() * 10);
     setNum(n);
     let color = n === 0 ? "red-violet" : n === 5 ? "green-violet" : n % 2 === 0 ? "red" : "green";
@@ -59,10 +59,10 @@ function WingoGame({ coins, setCoins, bet, setBet, addHistory }) {
 
     if (won) {
       const win = bet * multi * 2;
-      setCoins((c) => c + win);
-      setMsg(`👑 WON! Number ${n} • ${bs} • ${color} +${win} Coins`);
+      setbalance((c) => c + win);
+      setMsg(`👑 WON! Number ${n} • ${bs} • ${color} +${win} balance`);
     } else {
-      setCoins((c) => c - bet * multi);
+      set balance((c) => c - bet * multi);
       setMsg(`😔 LOST! Number ${n} • ${bs} • ${color} -${bet * multi}`);
     }
     addHistory({ id: Date.now(), dice: [n], total: n, choice: "WINGO-" + pick, won, profit: bet * multi * 2, amount: bet * multi });

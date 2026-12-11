@@ -1,7 +1,5 @@
 # 7 UP DOWN VIP
 
-Premium, responsive 7 Up Down demo game. It uses **virtual coins only**; coins have no cash value and there are no deposits or withdrawals.
-
 ## Requirements
 - Node.js 18 or newer
 - npm

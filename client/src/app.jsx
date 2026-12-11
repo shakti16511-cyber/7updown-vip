@@ -163,53 +163,175 @@ function DragonGame({ coins, setCoins, bet, setBet, addHistory }) {
       <button className="play-button" onClick={play}>PLAY 🐉</button>
     </div>
   );
-}function MinesGame({ coins, setCoins, bet, setBet, addHistory }) {
-  const [mines, setMines] = useState([]);
-  const [opened, setOpened] = useState([]);
-  const [running, setRunning] = useState(false);
-  const [msg, setMsg] = useState("START dabao, box apne aap khulenge");
-  const [multi, setMulti] = useState(1);
 
-  function start() {
-    if (running) return;
+function MinesGame({ coins, setCoins, bet, setBet, addHistory }) {
+  const [grid, setGrid] = useState(Array(25).fill("hidden")); // hidden / safe / mine
+  const [mines, setMines] = useState([]);
+  const [playing, setPlaying] = useState(false);
+  const [auto, setAuto] = useState(false);
+  const [opened, setOpened] = useState(0);
+  const [multiplier, setMultiplier] = useState(1);
+  const [msg, setMsg] = useState("Mines Pro - Auto Play dabao, line wise khulega");
+  const [mineCount, setMineCount] = useState(3);
+  const [dead, setDead] = useState(false);
+
+  function calcMulti(open) {
+    if (open === 0) return 1;
+    // Jitne zyada khule, utna zyada multiplier
+    return Math.round((1 + open * 0.35 + open * open * 0.02) * 100) / 100;
+  }
+
+  function startGame() {
     if (bet > coins) return setMsg("Coins kam hain!");
-    setCoins((c) => c - bet);
+    // Random mines - kahin bhi ho sakta hai
     let m = [];
-    while (m.length < 3) {
+    while (m.length < mineCount) {
       let r = Math.floor(Math.random() * 25);
       if (!m.includes(r)) m.push(r);
     }
     setMines(m);
-    setOpened([]);
-    setRunning(true);
-    setMulti(1);
-    setMsg("Box khul rahe hai...");
-    let openedNow = [];
-    const timer = setInterval(() => {
-      let next = Math.floor(Math.random() * 25);
-      if (openedNow.includes(next)) return;
-      openedNow.push(next);
-      setOpened([...openedNow]);
-      if (m.includes(next)) {
-        clearInterval(timer);
-        setRunning(false);
-        setMsg(`💣 BOMB! Game Over -${bet}`);
-        addHistory({ id: Date.now(), dice: [next], total: next, choice: "MINES-BOMB", won: false, profit: 0, amount: bet });
+    setGrid(Array(25).fill("hidden"));
+    setOpened(0); setMultiplier(1); setDead(false); setPlaying(true); setAuto(false);
+    setCoins((c) => c - bet);
+    setMsg(`Game shuru! ${mineCount} Bomb kahin bhi chhupe hai - Bach ke!`);
+  }
+
+  // EK CELL KHOLO - LINE WISE KE LIYE
+  function openCell(idx) {
+    if (!playing || dead) return;
+    if (grid[idx] !== "hidden") return;
+    let newGrid = [...grid];
+    if (mines.includes(idx)) {
+      // BOMB FAT GAYA
+      newGrid[idx] = "mine";
+      // Saare bomb dikha do
+      mines.forEach((mi) => { newGrid[mi] = "mine"; });
+      setGrid(newGrid);
+      setDead(true); setPlaying(false); setAuto(false);
+      setMsg("💥 GAME OVER! Bomb fat gaya!");
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.type = "sawtooth"; o.frequency.setValueAtTime(200, ctx.currentTime);
+        o.frequency.exponentialRampToValueAtTime(40, ctx.currentTime + 0.5);
+        g.gain.setValueAtTime(0.5, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.6);
+        o.start(); o.stop(ctx.currentTime + 0.6);
+      } catch(e) {}
+      if (navigator.vibrate) navigator.vibrate([200,100,200]);
+      addHistory({ id: Date.now(), dice: [opened], total: opened, choice: "MINES-BOMB", won: false, profit: 0, amount: bet });
+    } else {
+      newGrid[idx] = "safe";
+      setGrid(newGrid);
+      let no = opened + 1;
+      setOpened(no);
+      let m = calcMulti(no);
+      setMultiplier(m);
+      setMsg(`✅ Safe! ${no} khul gaye - Ab ${m}x hai, Cashout kar lo ya aage jao`);
+    }
+  }
+
+  // AUTO PLAY - LINE WISE
+  function autoPlay() {
+    if (!playing) return;
+    setAuto(true);
+    setMsg("🤖 Auto chal raha hai - Line wise khul raha hai...");
+  }
+
+  // Auto ka timer - har 700ms me ek cell khulega line wise
+  useEffect(() => {
+    if (!auto || !playing || dead) return;
+    const t = setInterval(() => {
+      // Line wise order: 0,1,2,3,4 fir 5,6,7,8,9 fir 10... 
+      // Jo abhi tak hidden hai, usme se pehla wala kholo
+      let nextIdx = grid.findIndex((g) => g === "hidden");
+      if (nextIdx === -1) {
+        clearInterval(t); setAuto(false);
         return;
       }
-      let nm = 1 + openedNow.length * 0.4;
-      setMulti(nm);
-      setMsg(`Safe! ${openedNow.length} box - ${nm.toFixed(1)}x`);
-      if (openedNow.length >= 8) {
-        clearInterval(timer);
-        let win = Math.floor(bet * nm);
-        setCoins((c) => c + win);
-        setMsg(`🎉 8 Safe! Auto Cashout +${win}`);
-        setRunning(false);
-        addHistory({ id: Date.now(), dice: openedNow, total: 8, choice: "MINES-WIN", won: true, profit: win, amount: bet });
-      }
-    }, 800);
+      openCell(nextIdx);
+    }, 700);
+    return () => clearInterval(t);
+  }, [auto, grid, playing]);
+
+  function cashout() {
+    if (!playing) return;
+    let win = Math.floor(bet * multiplier);
+    setCoins((c) => c + win);
+    setMsg(`🎉 CASHOUT! +${win} Coins (${multiplier}x) - ${opened} safe khole`);
+    addHistory({ id: Date.now(), dice: [opened], total: opened, choice: "MINES-CASHOUT", won: true, profit: win, amount: bet });
+    setPlaying(false); setAuto(false);
   }
+
+  return (
+    <div style={{ background: "#0a0a0a", border: "1px solid #d4af37", borderRadius: 16, padding: 12 }}>
+      <h2 style={{ color: "#fff", textAlign: "center" }}>💣 MINES <span style={{ color: "#d4af37" }}>PRO</span></h2>
+      <p style={{ color: "#d4af37", textAlign: "center", fontWeight: 700 }}>{msg}</p>
+
+      {/* Bet + Mines Count */}
+      <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+        <div style={{ flex: 1, background: "#1a1a1a", padding: 10, borderRadius: 10, border: "1px solid #333" }}>
+          <small style={{ color: "#aaa" }}>Bet Amount</small>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <button onClick={() => !playing && setBet(Math.max(1, bet - 1))} style={{ background: "#333", color: "#fff", border: "none", padding: "4px 10px", borderRadius: 6 }}>−</button>
+            <b style={{ color: "#fff" }}>{bet}</b>
+            <button onClick={() => !playing && setBet(bet + 1)} style={{ background: "#333", color: "#fff", border: "none", padding: "4px 10px", borderRadius: 6 }}>+</button>
+          </div>
+        </div>
+        <div style={{ flex: 1, background: "#1a1a1a", padding: 10, borderRadius: 10, border: "1px solid #333" }}>
+          <small style={{ color: "#aaa" }}>Mines</small>
+          <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
+            {[1,3,5,10].map((n) => (
+              <button key={n} onClick={() => !playing && setMineCount(n)} style={{ flex: 1, padding: 6, borderRadius: 6, background: mineCount === n ? "#d4af37" : "#333", color: mineCount === n ? "#000" : "#fff", border: "none", fontWeight: 800 }}>{n}</button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* GRID - 5x5 */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 6 }}>
+        {grid.map((cell, i) => (
+          <button key={i} onClick={() => openCell(i)} style={{
+            aspectRatio: "1", borderRadius: 10, fontSize: 24, border: "1px solid #d4af37",
+            background: cell === "hidden" ? "#1a1a1a" : cell === "safe" ? "#22c55e" : "#dc2626",
+            color: "#fff", fontWeight: 800
+          }}>
+            {cell === "hidden" ? "?" : cell === "safe" ? "⭐" : "💣"}
+          </button>
+        ))}
+      </div>
+
+      <p style={{ color: "#aaa", textAlign: "center", fontSize: 12, marginTop: 8 }}>
+        Line 1: 1-5 | Line 2: 6-10 | Line 3: 11-15 | Line 4: 16-20 | Line 5: 21-25
+        <br />Opened: {opened} | Multiplier: {multiplier}x | Win: {Math.floor(bet * multiplier)}
+      </p>
+
+      {!playing && !dead && opened === 0 && (
+        <button onClick={startGame} style={{ width: "100%", background: "#22c55e", color: "#fff", border: "none", padding: 15, borderRadius: 10, marginTop: 8, fontSize: 18, fontWeight: 900 }}>▶️ Play Mines</button>
+      )}
+      {playing && (
+        <>
+          <button onClick={autoPlay} style={{ width: "100%", background: auto ? "#666" : "#d4af37", color: auto ? "#fff" : "#000", border: "none", padding: 15, borderRadius: 10, marginTop: 8, fontSize: 18, fontWeight: 900 }}>
+            {auto ? "🤖 Auto Chal Raha Hai... Ruko" : "🤖 AUTO PLAY - Line Wise"}
+          </button>
+          <button onClick={cashout} style={{ width: "100%", background: "#22c55e", color: "#fff", border: "none", padding: 15, borderRadius: 10, marginTop: 8, fontSize: 18, fontWeight: 900 }}>💰 CASHOUT - {Math.floor(bet * multiplier)} Coins</button>
+          <button onClick={() => setAuto(false)} style={{ width: "100%", background: "#333", color: "#fff", border: "none", padding: 10, borderRadius: 10, marginTop: 6 }}>⏸️ Auto Roko - Khud Khelo</button>
+        </>
+      )}
+      {(dead || (!playing && opened > 0)) && (
+        <button onClick={() => { setOpened(0); setDead(false); setPlaying(false); setGrid(Array(25).fill("hidden")); setMsg("Naya game - Play dabao"); }} style={{ width: "100%", background: "#333", color: "#d4af37", border: "1px solid #d4af37", padding: 14, borderRadius: 10, marginTop: 8, fontWeight: 800 }}>🔄 Naya Game</button>
+      )}
+
+      {dead && (
+        <div style={{ background: "rgba(220,38,38,0.2)", border: "2px solid #dc2626", borderRadius: 12, padding: 14, textAlign: "center", marginTop: 10 }}>
+          <h2 style={{ color: "#ff0000" }}>💥 GAME OVER</h2>
+          <p style={{ color: "#fff" }}>Bomb fat gaya! {opened} safe khole the</p>
+        </div>
+      )}
+    </div>
+  );
+}
 
   return (
     <div>

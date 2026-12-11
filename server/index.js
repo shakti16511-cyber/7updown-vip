@@ -19,9 +19,9 @@ function getPlayer(id) {
   if (!players.has(id)) {
     players.set(id, {
       id,
-      coins: 1000,
-      rounds: 0,
-      wins: 0
+      balance: 2000,
+      rounds: 00,
+      wins: 5000000
     });
   }
 

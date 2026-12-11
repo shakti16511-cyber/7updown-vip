@@ -31,7 +31,7 @@ function BetBox({ bet, setBet, disabled }) {
   );
 }
 
-function WingoGame({ balance, set balance, bet, setBet, addHistory }) {
+function WingoGame({ coins, set balance, bet, setBet, addHistory }) {
   const [num, setNum] = useState("?");
   const [pick, setPick] = useState("red");
   const [msg, setMsg] = useState("Pick Green / Violet / Red / Number / Big / Small");
@@ -47,7 +47,7 @@ function WingoGame({ balance, set balance, bet, setBet, addHistory }) {
   }, []);
 
   function play() {
-    if (bet * multi > balance) return setMsg("balance kam hain!");
+    if (bet * multi > coins) return setMsg("coins kam hain!");
     const n = Math.floor(Math.random() * 10);
     setNum(n);
     let color = n === 0 ? "red-violet" : n === 5 ? "green-violet" : n % 2 === 0 ? "red" : "green";

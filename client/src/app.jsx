@@ -232,70 +232,183 @@ function DragonGame({ coins, setCoins, bet, setBet, addHistory }) {
 }
 
 function ChickenGame({ coins, setCoins, bet, setBet, addHistory }) {
-  const [lane, setLane] = useState(5);
-  const [over, setOver] = useState(false);
-  const [won, setWon] = useState(false);
-  const [msg, setMsg] = useState("START dabao, fir AAGE BADHO se cross karo");
   const [step, setStep] = useState(0);
-  const [started, setStarted] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [msg, setMsg] = useState("GO dabao, jitna chahe aage jao, jab chahe CASHOUT karo 🐔");
+  const [multiplier, setMultiplier] = useState(1);
+  const [level, setLevel] = useState("Easy");
+  const [dead, setDead] = useState(false);
+
+  function calcMulti(s) {
+    if (s === 0) return 1;
+    let m = 1.02 * Math.pow(1.16, s - 1);
+    return Math.round(m * 100) / 100;
+  }
+
+  // MARNE WALI AWAAZ
+  function playCrashSound() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      // Dham wala sound - neeche wala boom
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(200, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(40, ctx.currentTime + 0.5);
+      gain.gain.setValueAtTime(0.5, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.6);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.6);
+      // Second - chik chik wali awaaz
+      setTimeout(() => {
+        const o2 = ctx.createOscillator();
+        const g2 = ctx.createGain();
+        o2.connect(g2); g2.connect(ctx.destination);
+        o2.type = "square";
+        o2.frequency.setValueAtTime(800, ctx.currentTime);
+        o2.frequency.setValueAtTime(300, ctx.currentTime + 0.15);
+        g2.gain.setValueAtTime(0.3, ctx.currentTime);
+        g2.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+        o2.start(); o2.stop(ctx.currentTime + 0.3);
+      }, 100);
+    } catch(e) {}
+    // Backup - phone vibrate bhi karega
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  }
+
+  function playGoSound() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.type = "sine"; o.frequency.setValueAtTime(500, ctx.currentTime);
+      o.frequency.setValueAtTime(800, ctx.currentTime + 0.1);
+      g.gain.setValueAtTime(0.2, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.15);
+      o.start(); o.stop(ctx.currentTime + 0.15);
+    } catch(e) {}
+  }
+
+  function playCashSound() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [600, 800, 1000].forEach((f, i) => {
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.type = "sine"; o.frequency.setValueAtTime(f, ctx.currentTime + i * 0.1);
+        g.gain.setValueAtTime(0.25, ctx.currentTime + i * 0.1);
+        g.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + i * 0.1 + 0.2);
+        o.start(ctx.currentTime + i * 0.1); o.stop(ctx.currentTime + i * 0.1 + 0.2);
+      });
+    } catch(e) {}
+  }
 
   function start() {
     if (bet > coins) return setMsg("Coins kam hain!");
     setCoins((c) => c - bet);
-    setLane(5);
-    setStep(0);
-    setOver(false);
-    setWon(false);
-    setStarted(true);
-    setMsg("Gadi se bach ke cross karo!");
+    setStep(0); setPlaying(true); setDead(false); setMultiplier(1.02);
+    setMsg("Shuru! Ab GO dabate jao, CASHOUT jab man kare!");
   }
 
-  function next() {
-    if (!started || over || won) return;
-    let nl = lane - 1;
-    setLane(nl);
-    setStep((s) => s + 1);
-    if (Math.random() < 0.35) {
-      setOver(true);
-      setMsg(`💥 GADI KE NICHE AA GAYI! Game Over -${bet}`);
-      addHistory({ id: Date.now(), dice: [step], total: step, choice: "CHICKEN-LOST", won: false, profit: 0, amount: bet });
+  function go() {
+    if (!playing || dead) return;
+    let risk = level === "Easy" ? 0.10 : level === "Medium" ? 0.18 : level === "Hard" ? 0.25 : 0.32;
+    if (Math.random() < risk) {
+      playCrashSound();
+      setDead(true); setPlaying(false);
+      setMsg("💥 GAME OVER! Gaadi ne uda diya!");
+      addHistory({ id: Date.now(), dice: [step], total: step, choice: "CHICKEN-" + level, won: false, profit: 0, amount: bet });
       return;
     }
-    if (nl <= 0) {
-      setWon(true);
-      let win = Math.floor(bet * 2);
-      setCoins((c) => c + win);
-      setMsg(`🎉 ROAD CROSS! +${win}`);
-      addHistory({ id: Date.now(), dice: [5], total: 5, choice: "CHICKEN-WIN", won: true, profit: win, amount: bet });
-    } else {
-      setMsg(`Bach gayi! ${nl} lane baki hai`);
-    }
+    playGoSound();
+    let ns = step + 1;
+    setStep(ns);
+    let m = calcMulti(ns);
+    setMultiplier(m);
+    setMsg(`Step ${ns} - Ab ${m}x hai! GO dabao ya CASHOUT karo`);
+  }
+
+  function cashout() {
+    if (!playing && step === 0) return;
+    if (dead) return;
+    playCashSound();
+    let win = Math.floor(bet * multiplier);
+    setCoins((c) => c + win);
+    setMsg(`🎉 CASHOUT HO GAYA! +${win} Coins (${multiplier}x)`);
+    addHistory({ id: Date.now(), dice: [step], total: step, choice: "CHICKEN-CASHOUT", won: true, profit: win, amount: bet });
+    setPlaying(false);
+  }
+
+  function resetGame() {
+    setStep(0); setPlaying(false); setDead(false); setMultiplier(1);
+    setMsg("Naya game - Play dabao");
   }
 
   return (
-    <div>
-      <p className="game-message">{msg}</p>
-      <div className="chicken-road">
-        {[0, 1, 2, 3, 4, 5].map((l) => (
-          <div key={l} className="chicken-lane">
-            {l === 0 && <span>🏁 FINISH</span>}
-            {l === 5 && <span>🟢 START</span>}
-            {l > 0 && l < 5 && (
-              <span className="car" style={{ animationDuration: `${2.5 + l * 0.4}s`, animationDelay: `${l * 0.5}s` }}>
-                {l % 2 === 0 ? "🚗" : "🚕"}
-              </span>
-            )}
-            {lane === l && <span className="chicken-player">🐔</span>}
-          </div>
-        ))}
-        <div style={{ textAlign: "center", color: "#fff", padding: 5 }}>Step: {step} | Gadi se bacho</div>
+    <div style={{ background: "#0a0a0a", border: "1px solid #d4af37", borderRadius: 16, padding: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <h2 style={{ color: "#fff" }}>CHICKEN<span style={{ color: "#dc2626" }}>2</span>ROAD</h2>
+        <b style={{ color: "#d4af37" }}>{coins} INR</b>
       </div>
-      <BetBox bet={bet} setBet={setBet} disabled={started && !over && !won} />
-      <button className="play-button" onClick={start}>START 🐔</button>
-      <button className="play-button" onClick={next} disabled={!started || over || won} style={{ marginTop: 8, background: "#22c55e" }}>
-        AAGE BADHO →
-      </button>
-      <small className="demo-note">Har NEXT pe murgi ek lane aage. Gadi lagi to Game Over.</small>
+      <p style={{ color: "#d4af37", textAlign: "center", margin: "8px 0", fontWeight: 700 }}>{msg}</p>
+
+      {/* ROAD */}
+      <div style={{ background: "#5a5a5a", borderRadius: 12, height: 240, position: "relative", overflow: "hidden", border: "2px solid #333" }}>
+        <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: "15%", background: "#a8a8a8", borderRight: "3px solid #888", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+          <span style={{ fontSize: 28 }}>🌳</span><span style={{ fontSize: 28 }}>🌳</span>
+        </div>
+        {[0,1,2,3,4].map((i) => {
+          let m = calcMulti(step + i);
+          return (
+            <div key={i} style={{ position: "absolute", left: `${20 + i * 18}%`, top: "42%", width: 54, height: 54, borderRadius: "50%", background: i === 0 ? "#d4af37" : "#333", border: "3px solid #222", display: "flex", alignItems: "center", justifyContent: "center", color: i === 0 ? "#000" : "#fff", fontWeight: 800, fontSize: 11 }}>
+              {m}x
+            </div>
+          );
+        })}
+        <div style={{ position: "absolute", left: "16%", top: "38%", fontSize: 50, zIndex: 5 }}>{dead ? "🍗" : "🐔"}</div>
+        {dead && <div style={{ position: "absolute", left: "14%", top: "22%", fontSize: 36 }}>💥🚗</div>}
+        <div style={{ position: "absolute", right: 6, top: 8, background: "#000", color: "#d4af37", padding: "4px 8px", borderRadius: 8, fontSize: 12, fontWeight: 800 }}>NOW: {multiplier}x</div>
+
+        {/* GAME OVER OVERLAY */}
+        {dead && (
+          <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.85)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", zIndex: 10 }}>
+            <div style={{ fontSize: 60 }}>💥🍗</div>
+            <h1 style={{ color: "#ff0000", fontSize: 42, fontWeight: 900, margin: "5px 0", textShadow: "0 0 20px #ff0000" }}>GAME OVER</h1>
+            <p style={{ color: "#fff", fontSize: 16 }}>Gaadi ne murgi ko uda diya!</p>
+            <p style={{ color: "#d4af37", fontSize: 16, fontWeight: 800 }}>Step {step} pe haar gaye - {bet} Coins gaye</p>
+            <button onClick={resetGame} style={{ background: "#dc2626", color: "#fff", border: "none", padding: "12px 24px", borderRadius: 10, fontSize: 18, fontWeight: 900, marginTop: 10 }}>🔄 FIR SE KHELO</button>
+          </div>
+        )}
+      </div>
+
+      <div style={{ background: "#1a1a1a", borderRadius: 14, padding: 12, marginTop: 12, border: "1px solid #333" }}>
+        <div style={{ display: "flex", gap: 6 }}>
+          <div style={{ flex: 1, display: "flex", alignItems: "center", background: "#333", borderRadius: 8, padding: "0 8px" }}>
+            <button onClick={() => !playing && setBet(Math.max(1, bet - 1))} style={{ background: "none", border: "none", color: "#fff", fontSize: 20 }}>−</button>
+            <span style={{ flex: 1, textAlign: "center", color: "#fff" }}>{bet}.00 INR</span>
+            <button onClick={() => !playing && setBet(bet + 1)} style={{ background: "none", border: "none", color: "#fff", fontSize: 20 }}>+</button>
+          </div>
+          <button onClick={() => !playing && setBet(Math.max(1, Math.floor(bet * 0.5)))} style={{ background: "#444", color: "#fff", border: "none", borderRadius: 8, padding: "10px 12px" }}>x0.5</button>
+          <button onClick={() => !playing && setBet(bet * 2)} style={{ background: "#444", color: "#fff", border: "none", borderRadius: 8, padding: "10px 12px" }}>x2.0</button>
+        </div>
+        <select value={level} onChange={(e) => setLevel(e.target.value)} style={{ width: "100%", background: "#333", color: "#fff", border: "none", padding: 12, borderRadius: 8, marginTop: 8, fontWeight: 700 }}>
+          <option>Easy</option><option>Medium</option><option>Hard</option><option>Hardcore</option>
+        </select>
+        {!playing && !dead && step === 0 && (
+          <button onClick={start} style={{ width: "100%", background: "#22c55e", color: "#fff", border: "none", padding: 16, borderRadius: 10, marginTop: 8, fontSize: 22, fontWeight: 900 }}>Play</button>
+        )}
+        {playing && (
+          <>
+            <button onClick={go} style={{ width: "100%", background: "#d4af37", color: "#000", border: "none", padding: 16, borderRadius: 10, marginTop: 8, fontSize: 20, fontWeight: 900 }}>GO ➡️ Aage Jao - {multiplier}x</button>
+            <button onClick={cashout} style={{ width: "100%", background: "#22c55e", color: "#fff", border: "none", padding: 16, borderRadius: 10, marginTop: 8, fontSize: 20, fontWeight: 900 }}>💰 CASHOUT - {Math.floor(bet * multiplier)} Coins Lo</button>
+          </>
+        )}
+        {!playing && step > 0 && !dead && (
+          <button onClick={resetGame} style={{ width: "100%", background: "#333", color: "#d4af37", border: "1px solid #d4af37", padding: 14, borderRadius: 10, marginTop: 8, fontSize: 18, fontWeight: 800 }}>🔄 Naya Game Khelo</button>
+        )}
+      </div>
     </div>
   );
 }

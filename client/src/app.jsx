@@ -29,7 +29,6 @@ function BetBox({ bet, setBet, disabled }) {
   );
 }
 
-// ============ 7 UP DOWN ============
 function SevenGame({ coins, setCoins, bet, setBet, addHistory }) {
   const [dice, setDice] = useState([1, 1]);
   const [pick, setPick] = useState("7up");
@@ -49,7 +48,7 @@ function SevenGame({ coins, setCoins, bet, setBet, addHistory }) {
       setCoins((c) => c - bet);
       setMsg(`😔 LOST! ${a} + ${b} = ${total} -${bet}`);
     }
-    addHistory({ id: Date.now(), dice: [a, b], total, choice: "7UP-" + pick, won, profit: bet, amount: bet });
+    addHistory({ id: Date.now(), choice: "7UP-" + pick, won, profit: bet, amount: bet });
   }
   return (
     <div>
@@ -66,7 +65,6 @@ function SevenGame({ coins, setCoins, bet, setBet, addHistory }) {
   );
 }
 
-// ============ WINGO ============
 function WingoGame({ coins, setCoins, bet, setBet, addHistory }) {
   const [num, setNum] = useState("?");
   const [pick, setPick] = useState("red");
@@ -76,9 +74,7 @@ function WingoGame({ coins, setCoins, bet, setBet, addHistory }) {
   const [period, setPeriod] = useState("202612100001");
 
   useEffect(() => {
-    const t = setInterval(() => {
-      setTimeLeft((s) => (s <= 1 ? 30 : s - 1));
-    }, 1000);
+    const t = setInterval(() => setTimeLeft((s) => (s <= 1 ? 30 : s - 1)), 1000);
     return () => clearInterval(t);
   }, []);
 
@@ -88,62 +84,58 @@ function WingoGame({ coins, setCoins, bet, setBet, addHistory }) {
     setNum(n);
     let color = n === 0 ? "red-violet" : n === 5 ? "green-violet" : n % 2 === 0 ? "red" : "green";
     let bs = n >= 5 ? "Big" : "Small";
-    let won = false;
-    if (pick === color || pick === String(n) || pick === bs) won = true;
+    let won = pick === color || pick === String(n) || pick === bs;
     if (pick === "red" && color === "red-violet") won = true;
     if (pick === "green" && color === "green-violet") won = true;
-
     if (won) {
       const win = bet * multi * 2;
       setCoins((c) => c + win);
-      setMsg(`👑 WON! Number ${n} • ${bs} • ${color} +${win} balance`);
+      setMsg(`👑 WON! Number ${n} • ${bs} • ${color} +${win}`);
     } else {
       setCoins((c) => c - bet * multi);
       setMsg(`😔 LOST! Number ${n} • ${bs} • ${color} -${bet * multi}`);
     }
-    addHistory({ id: Date.now(), dice: [n], total: n, choice: "WINGO-" + pick, won, profit: bet * multi * 2, amount: bet * multi });
+    addHistory({ id: Date.now(), choice: "WINGO-" + pick, won, profit: bet * multi * 2, amount: bet * multi });
     setPeriod((p) => String(Number(p) + 1));
   }
 
   return (
-    <div style={{ background: "#0a0a0a", border: "1px solid #d4af37", borderRadius: 16, padding: 12 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#1a1a1a", padding: 12, borderRadius: 12, border: "1px solid #d4af37" }}>
-        <div>
-          <small style={{ color: "#d4af37" }}>TIME REMAINING - WIN GO 1Min</small>
-          <h2 style={{ color: "#fff" }}>00:{String(timeLeft).padStart(2, "0")}</h2>
+    <div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#0b1324", padding: 12, borderRadius: 12 }}>
+        <div style={{ textAlign: "left" }}>
+          <small style={{ color: "#f6c64c", fontWeight: 800 }}>TIME REMAINING - WIN GO 1Min</small>
+          <h2>00:{String(timeLeft).padStart(2, "0")}</h2>
           <p style={{ color: "#aaa", fontSize: 12 }}>Period: {period}</p>
         </div>
-        <div style={{ width: 60, height: 60, borderRadius: "50%", background: "linear-gradient(135deg,#f5d67b,#d4af37)", color: "#000", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28, fontWeight: 900 }}>{num}</div>
+        <div style={{ width: 60, height: 60, borderRadius: "50%", background: "linear-gradient(135deg,#f5d67b,#d4af37)", color: "#000", display: "grid", placeItems: "center", fontSize: 28, fontWeight: 900 }}>{num}</div>
       </div>
-      <p className="game-message" style={{ color: "#d4af37" }}>{msg}</p>
+      <p className="game-message">{msg}</p>
       <div className="choices">
-        <button className={pick === "green" ? "active" : ""} style={{ background: "#16a34a" }} onClick={() => setPick("green")}><b>Green</b></button>
-        <button className={pick === "violet" ? "active" : ""} style={{ background: "#7c3aed" }} onClick={() => setPick("violet")}><b>Violet</b></button>
-        <button className={pick === "red" ? "active" : ""} style={{ background: "#dc2626" }} onClick={() => setPick("red")}><b>Red</b></button>
+        <button className={pick === "green" ? "active" : ""} onClick={() => setPick("green")}><b>Green</b></button>
+        <button className={pick === "violet" ? "active" : ""} onClick={() => setPick("violet")}><b>Violet</b></button>
+        <button className={pick === "red" ? "active" : ""} onClick={() => setPick("red")}><b>Red</b></button>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 6, marginTop: 10 }}>
         {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-          <button key={n} onClick={() => setPick(String(n))} style={{ padding: 12, borderRadius: "50%", border: pick === String(n) ? "3px solid #d4af37" : "2px solid #d4af37", background: pick === String(n) ? "#d4af37" : "#111", color: pick === String(n) ? "#000" : "#fff", fontWeight: 800, fontSize: 18 }}>{n}</button>
+          <button key={n} onClick={() => setPick(String(n))} style={{ padding: 12, borderRadius: "50%", border: pick === String(n) ? "3px solid #f6c64c" : "2px solid #35435c", background: pick === String(n) ? "#f6c64c" : "#1c2940", color: pick === String(n) ? "#000" : "#fff", fontWeight: 800 }}>{n}</button>
         ))}
       </div>
-      <div style={{ display: "flex", gap: 6, marginTop: 12, flexWrap: "wrap" }}>
-        <button onClick={() => setPick(String(Math.floor(Math.random() * 10)))} style={{ background: "#333", color: "#d4af37", border: "1px solid #d4af37", padding: "8px 12px", borderRadius: 20 }}>Random</button>
+      <div style={{ display: "flex", gap: 6, marginTop: 12, flexWrap: "wrap", justifyContent: "center" }}>
         {[1, 5, 10, 20, 50, 100].map((m) => (
-          <button key={m} onClick={() => setMulti(m)} style={{ background: multi === m ? "#d4af37" : "#1a1a1a", color: multi === m ? "#000" : "#fff", border: "1px solid #d4af37", padding: "8px 10px", borderRadius: 20, fontWeight: 800 }}>X{m}</button>
+          <button key={m} onClick={() => setMulti(m)} style={{ background: multi === m ? "#f6c64c" : "#1c2940", color: multi === m ? "#000" : "#fff", border: "1px solid #35435c", padding: "8px 12px", borderRadius: 20, fontWeight: 800 }}>X{m}</button>
         ))}
       </div>
       <div className="choices" style={{ marginTop: 10 }}>
         <button className={pick === "Big" ? "active" : ""} onClick={() => setPick("Big")}><b>Big</b></button>
         <button className={pick === "Small" ? "active" : ""} onClick={() => setPick("Small")}><b>Small</b></button>
       </div>
-      <p style={{ color: "#d4af37", fontSize: 13, marginTop: 8 }}>Pick: {pick} | Bet: {bet} | Multi: X{multi} | Total: {bet * multi}</p>
+      <p style={{ fontSize: 13, marginTop: 8, color: "#aab7ce" }}>Pick: {pick} | Bet: {bet} | Multi: X{multi} | Total: {bet * multi}</p>
       <BetBox bet={bet} setBet={setBet} />
-      <button className="play-button" onClick={play} style={{ background: "linear-gradient(135deg,#f5d67b,#d4af37)", color: "#000" }}>PLAY WIN GO 👑</button>
+      <button className="play-button" onClick={play}>PLAY WIN GO 👑</button>
     </div>
   );
 }
 
-// ============ DRAGON TIGER ============
 function DragonGame({ coins, setCoins, bet, setBet, addHistory }) {
   const [d, setD] = useState("?");
   const [t, setT] = useState("?");
@@ -163,7 +155,7 @@ function DragonGame({ coins, setCoins, bet, setBet, addHistory }) {
       setCoins((c) => c - bet);
       setMsg(`😔 LOST! Dragon ${a} - Tiger ${b} -${bet}`);
     }
-    addHistory({ id: Date.now(), dice: [a, b], total: a + b, choice: "DRAGON-" + pick, won, profit: bet, amount: bet });
+    addHistory({ id: Date.now(), choice: "DRAGON-" + pick, won, profit: bet, amount: bet });
   }
   return (
     <div>
@@ -180,7 +172,6 @@ function DragonGame({ coins, setCoins, bet, setBet, addHistory }) {
   );
 }
 
-// ============ MINES ============
 function MinesGame({ coins, setCoins, bet, setBet, addHistory }) {
   const [grid, setGrid] = useState(Array(25).fill("hidden"));
   const [mines, setMines] = useState([]);
@@ -196,7 +187,6 @@ function MinesGame({ coins, setCoins, bet, setBet, addHistory }) {
     if (open === 0) return 1;
     return Math.round((1 + open * 0.35 + open * open * 0.02) * 100) / 100;
   }
-
   function startGame() {
     if (bet > coins) return setMsg("Coins kam hain!");
     let m = [];
@@ -208,32 +198,28 @@ function MinesGame({ coins, setCoins, bet, setBet, addHistory }) {
     setGrid(Array(25).fill("hidden"));
     setOpened(0); setMultiplier(1); setDead(false); setPlaying(true); setAuto(false);
     setCoins((c) => c - bet);
-    setMsg(`Game shuru! ${mineCount} Bomb kahin bhi chhupe hai - Bach ke!`);
+    setMsg(`Game shuru! ${mineCount} Bomb chhupe hai!`);
   }
-
   function openCell(idx) {
     if (!playing || dead) return;
     if (grid[idx] !== "hidden") return;
     let newGrid = [...grid];
     if (mines.includes(idx)) {
-      newGrid[idx] = "mine";
       mines.forEach((mi) => { newGrid[mi] = "mine"; });
       setGrid(newGrid);
       setDead(true); setPlaying(false); setAuto(false);
       setMsg("💥 GAME OVER! Bomb fat gaya!");
       if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-      addHistory({ id: Date.now(), dice: [opened], total: opened, choice: "MINES-BOMB", won: false, profit: 0, amount: bet });
+      addHistory({ id: Date.now(), choice: "MINES-BOMB", won: false, profit: 0, amount: bet });
     } else {
       newGrid[idx] = "safe";
       setGrid(newGrid);
       let no = opened + 1;
       setOpened(no);
-      let m = calcMulti(no);
-      setMultiplier(m);
-      setMsg(`✅ Safe! ${no} khul gaye - Ab ${m}x hai, Cashout kar lo ya aage jao`);
+      setMultiplier(calcMulti(no));
+      setMsg(`✅ Safe! ${no} khul gaye - Ab ${calcMulti(no)}x hai`);
     }
   }
-
   useEffect(() => {
     if (!auto || !playing || dead) return;
     const t = setInterval(() => {
@@ -249,37 +235,219 @@ function MinesGame({ coins, setCoins, bet, setBet, addHistory }) {
     if (!playing) return;
     let win = Math.floor(bet * multiplier);
     setCoins((c) => c + win);
-    setMsg(`🎉 CASHOUT! +${win} Coins (${multiplier}x) - ${opened} safe khole`);
-    addHistory({ id: Date.now(), dice: [opened], total: opened, choice: "MINES-CASHOUT", won: true, profit: win, amount: bet });
+    setMsg(`🎉 CASHOUT! +${win} Coins (${multiplier}x)`);
+    addHistory({ id: Date.now(), choice: "MINES-CASHOUT", won: true, profit: win, amount: bet });
     setPlaying(false); setAuto(false);
   }
-
   function reset() {
     setOpened(0); setDead(false); setPlaying(false); setAuto(false);
     setGrid(Array(25).fill("hidden")); setMultiplier(1);
     setMsg("Naya game - Play dabao");
   }
-
   return (
-    <div style={{ background: "#0a0a0a", border: "1px solid #d4af37", borderRadius: 16, padding: 12 }}>
-      <h2 style={{ color: "#fff", textAlign: "center" }}>💣 MINES <span style={{ color: "#d4af37" }}>PRO</span></h2>
-      <p style={{ color: "#d4af37", textAlign: "center", fontWeight: 700 }}>{msg}</p>
+    <div>
+      <p className="game-message">{msg}</p>
       <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-        <div style={{ flex: 1, background: "#1a1a1a", padding: 10, borderRadius: 10, border: "1px solid #333" }}>
-          <small style={{ color: "#aaa" }}>Bet Amount</small>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button onClick={() => !playing && setBet(Math.max(1, bet - 1))} style={{ background: "#333", color: "#fff", border: "none", padding: "4px 10px", borderRadius: 6 }}>−</button>
-            <b style={{ color: "#fff" }}>{bet}</b>
-            <button onClick={() => !playing && setBet(bet + 1)} style={{ background: "#333", color: "#fff", border: "none", padding: "4px 10px", borderRadius: 6 }}>+</button>
+        <div style={{ flex: 1, background: "#0b1324", padding: 10, borderRadius: 10 }}>
+          <small style={{ color: "#aaa" }}>Bet: {bet}</small>
+          <div style={{ display: "flex", gap: 6, marginTop: 4, justifyContent: "center" }}>
+            <button onClick={() => !playing && setBet(Math.max(10, bet - 10))} style={{ background: "#1c2940", color: "#fff", border: "1px solid #35435c", padding: "6px 12px", borderRadius: 8 }}>−</button>
+            <button onClick={() => !playing && setBet(bet + 10)} style={{ background: "#1c2940", color: "#fff", border: "1px solid #35435c", padding: "6px 12px", borderRadius: 8 }}>+</button>
           </div>
         </div>
-        <div style={{ flex: 1, background: "#1a1a1a", padding: 10, borderRadius: 10, border: "1px solid #333" }}>
+        <div style={{ flex: 1, background: "#0b1324", padding: 10, borderRadius: 10 }}>
           <small style={{ color: "#aaa" }}>Mines</small>
           <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
             {[1, 3, 5, 10].map((n) => (
-              <button key={n} onClick={() => !playing && setMineCount(n)} style={{ flex: 1, padding: 6, borderRadius: 6, background: mineCount === n ? "#d4af37" : "#333", color: mineCount === n ? "#000" : "#fff", border: "none", fontWeight: 800 }}>{n}</button>
+              <button key={n} onClick={() => !playing && setMineCount(n)} style={{ flex: 1, padding: 6, borderRadius: 6, background: mineCount === n ? "#f6c64c" : "#1c2940", color: mineCount === n ? "#000" : "#fff", border: "none", fontWeight: 800 }}>{n}</button>
             ))}
           </div>
         </div>
       </div>
-      <div style={{ display: "grid", grid
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 6 }}>
+        {grid.map((cell, i) => (
+          <button key={i} onClick={() => openCell(i)} style={{ aspectRatio: "1", borderRadius: 10, fontSize: 22, border: "1px solid #35435c", background: cell === "hidden" ? "#1c2940" : cell === "safe" ? "#168653" : "#dc2626", color: "#fff" }}>
+            {cell === "hidden" ? "?" : cell === "safe" ? "⭐" : "💣"}
+          </button>
+        ))}
+      </div>
+      <p style={{ color: "#aaa", fontSize: 12, marginTop: 8 }}>Opened: {opened} | Multiplier: {multiplier}x | Win: {Math.floor(bet * multiplier)}</p>
+      {!playing && !dead && opened === 0 && <button className="play-button" onClick={startGame}>▶️ Play Mines</button>}
+      {playing && (
+        <>
+          <button className="play-button" onClick={() => setAuto(true)}>{auto ? "🤖 Auto Chal Raha Hai..." : "🤖 AUTO PLAY"}</button>
+          <button className="play-button" onClick={cashout} style={{ background: "#168653", color: "#fff" }}>💰 CASHOUT - {Math.floor(bet * multiplier)}</button>
+          <button className="play-button" onClick={() => setAuto(false)} style={{ background: "#1c2940", color: "#fff" }}>⏸️ Auto Roko</button>
+        </>
+      )}
+      {(dead || (!playing && opened > 0)) && <button className="play-button" onClick={reset} style={{ background: "#1c2940", color: "#f6c64c" }}>🔄 Naya Game</button>}
+    </div>
+  );
+}
+
+function ChickenGame({ coins, setCoins, bet, setBet, addHistory }) {
+  const [step, setStep] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [msg, setMsg] = useState("GO dabao, jitna chahe aage jao, jab chahe CASHOUT karo 🐔");
+  const [dead, setDead] = useState(false);
+  function calcMulti(s) { if (s === 0) return 1; return Math.round(1.02 * Math.pow(1.16, s - 1) * 100) / 100; }
+  const multi = calcMulti(step);
+  function start() {
+    if (bet > coins) return setMsg("Coins kam hain!");
+    setCoins((c) => c - bet);
+    setStep(0); setPlaying(true); setDead(false);
+    setMsg("Chalo! GO dabao...");
+  }
+  function go() {
+    if (!playing) return;
+    if (Math.random() < 0.20) {
+      setDead(true); setPlaying(false);
+      setMsg("💥 Murgi mar gayi!");
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      addHistory({ id: Date.now(), choice: "CHICKEN-DEAD", won: false, profit: 0, amount: bet });
+    } else {
+      let ns = step + 1;
+      setStep(ns);
+      setMsg(`✅ Step ${ns} - Ab ${calcMulti(ns)}x hai`);
+    }
+  }
+  function cashout() {
+    if (!playing) return;
+    let win = Math.floor(bet * multi);
+    setCoins((c) => c + win);
+    setMsg(`🎉 CASHOUT! +${win} Coins (${multi}x)`);
+    addHistory({ id: Date.now(), choice: "CHICKEN-CASHOUT", won: true, profit: win, amount: bet });
+    setPlaying(false);
+  }
+  return (
+    <div>
+      <h2 style={{ textAlign: "center" }}>🐔 Step {step} - {multi}x</h2>
+      <p className="game-message">{msg}</p>
+      <div className="chicken-road">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="chicken-lane">
+            {i === 2 && <span className="chicken-player">🐔</span>}
+            {i !== 2 && <span className="car">🚗</span>}
+          </div>
+        ))}
+      </div>
+      <BetBox bet={bet} setBet={setBet} disabled={playing} />
+      {!playing && !dead && <button className="play-button" onClick={start}>START 🐔</button>}
+      {playing && (<><button className="play-button" onClick={go}>GO ➡️</button><button className="play-button" onClick={cashout} style={{ background: "#168653", color: "#fff" }}>CASHOUT {Math.floor(bet * multi)}</button></>)}
+      {dead && <button className="play-button" onClick={() => { setStep(0); setDead(false); setMsg("Naya game - START dabao"); }}>🔄 Naya Game</button>}
+    </div>
+  );
+}
+
+function SimplePickGame({ coins, setCoins, bet, setBet, addHistory, title, options, labels }) {
+  const [pick, setPick] = useState(options[0]);
+  const [msg, setMsg] = useState(title + " - chuno aur PLAY dabao");
+  const [result, setResult] = useState("?");
+  function play() {
+    if (bet > coins) return setMsg("Coins kam hain!");
+    const winIdx = Math.floor(Math.random() * options.length);
+    const winOpt = options[winIdx];
+    setResult(labels ? labels[winIdx] : winOpt);
+    let won = pick === winOpt;
+    if (won) {
+      setCoins((c) => c + bet);
+      setMsg(`🎉 WON! Aaya ${labels ? labels[winIdx] : winOpt} +${bet}`);
+    } else {
+      setCoins((c) => c - bet);
+      setMsg(`😔 LOST! Aaya ${labels ? labels[winIdx] : winOpt} -${bet}`);
+    }
+    addHistory({ id: Date.now(), choice: title + "-" + pick, won, profit: bet, amount: bet });
+  }
+  return (
+    <div>
+      <h2 style={{ textAlign: "center" }}>{title} - Result: {result}</h2>
+      <p className="game-message">{msg}</p>
+      <div className="choices">
+        {options.map((p, i) => (
+          <button key={p} className={pick === p ? "active" : ""} onClick={() => setPick(p)}><b>{labels ? labels[i] : p.toUpperCase()}</b></button>
+        ))}
+      </div>
+      <BetBox bet={bet} setBet={setBet} />
+      <button className="play-button" onClick={play}>PLAY</button>
+    </div>
+  );
+}
+
+export default function App() {
+  const [coins, setCoins] = useState(5000);
+  const [bet, setBet] = useState(100);
+  const [selected, setSelected] = useState("wingo");
+  const [history, setHistory] = useState([]);
+
+  function addHistory(h) { setHistory((prev) => [h, ...prev].slice(0, 20)); }
+
+  function renderGame() {
+    const props = { coins, setCoins, bet, setBet, addHistory };
+    if (selected === "seven") return <SevenGame {...props} />;
+    if (selected === "wingo") return <WingoGame {...props} />;
+    if (selected === "dragon") return <DragonGame {...props} />;
+    if (selected === "mines") return <MinesGame {...props} />;
+    if (selected === "chicken") return <ChickenGame {...props} />;
+    if (selected === "color") return <SimplePickGame {...props} title="Color Prediction" options={["red", "green", "violet"]} labels={["🔴 Red", "🟢 Green", "🟣 Violet"]} />;
+    if (selected === "vortex") return <SimplePickGame {...props} title="Vortex" options={["left", "right", "center"]} labels={["⬅️ Left", "➡️ Right", "🎯 Center"]} />;
+    if (selected === "bigsmall") return <SimplePickGame {...props} title="Big Small" options={["big", "small"]} labels={["📈 Big", "📉 Small"]} />;
+    if (selected === "match") return <SimplePickGame {...props} title="Color Match" options={["red", "green", "blue", "yellow"]} labels={["🔴", "🟢", "🔵", "🟡"]} />;
+    return <WingoGame {...props} />;
+  }
+
+  return (
+    <div className="app">
+      <div className="topbar">
+        <div className="brand">VIP <span>GAME</span></div>
+        <div className="wallet">🪙 {coins}</div>
+      </div>
+
+      <div className="welcome">
+        <div>
+          <small>WELCOME BACK</small>
+          <h2>Hello, Player 👋</h2>
+          <p>Virtual coins se khelo, masti karo</p>
+        </div>
+        <div className="avatar">😎</div>
+      </div>
+
+      <div className="hero">
+        <small>🔥 TODAY'S OFFER</small>
+        <h1>100% Bonus on First Play</h1>
+        <p>Har game me jeeto aur coins badhao</p>
+        <div className="hero-emoji">🎰🎲</div>
+      </div>
+
+      <div className="section">
+        <div className="section-heading"><h2>All Games</h2><span>9 GAMES LIVE</span></div>
+        <div className="games-grid">
+          {games.map((g) => (
+            <button key={g.id} onClick={() => setSelected(g.id)} className={`game-card ${selected === g.id ? "selected" : ""}`}>
+              <span className="game-icon">{g.icon}</span>
+              <b>{g.name}</b>
+              <small>{g.tag}</small>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="game-panel">{renderGame()}</div>
+
+      <div className="section">
+        <div className="section-heading"><h2>History</h2></div>
+        {history.length === 0 && <div className="empty">Abhi koi game nahi khela</div>}
+        {history.map((h) => (
+          <div key={h.id} className="history-row">
+            <div><b>{h.choice}</b><small>{h.won ? "Win" : "Loss"}</small></div>
+            <b className={h.won ? "win" : "loss"}>{h.won ? `+${h.profit}` : `-${h.amount}`}</b>
+          </div>
+        ))}
+      </div>
+
+      <footer>
+        <p>Demo Game - Sirf virtual coins ke liye</p>
+        <button onClick={() => setCoins(5000)}>Reset Coins 5000</button>
+      </footer>
+    </div>
+  );
+}
